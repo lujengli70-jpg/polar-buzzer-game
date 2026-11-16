@@ -1,0 +1,257 @@
+// ==========================================================
+// 使用者手機端邏輯 (User Buzzer Frontend Logic)
+// ==========================================================
+
+(function() {
+  // 解析 URL 取得組別編號 (例如 /0/user -> groupId = 0)
+  const pathSegments = window.location.pathname.split('/').filter(Boolean);
+  let groupId = '0';
+  if (pathSegments.length > 0 && /^\d+$/.test(pathSegments[0])) {
+    const parsed = parseInt(pathSegments[0], 10);
+    if (parsed >= 0 && parsed <= 7) {
+      groupId = String(parsed);
+    }
+  }
+
+  // DOM 元素快取
+  const groupBadge = document.getElementById('groupBadge');
+  const displayName = document.getElementById('displayName');
+  const statusDot = document.getElementById('statusDot');
+  const roomStatusText = document.getElementById('roomStatusText');
+  const statusToast = document.getElementById('statusToast');
+
+  const buzzerBtn = document.getElementById('buzzerBtn');
+  const outerSpinRing = document.getElementById('outerSpinRing');
+  const outerGlowRing = document.getElementById('outerGlowRing');
+  const winnerFlashRing = document.getElementById('winnerFlashRing');
+  const btnIcon = document.getElementById('btnIcon');
+  const btnText = document.getElementById('btnText');
+  const btnSub = document.getElementById('btnSub');
+
+  const nameModal = document.getElementById('nameModal');
+  const nameInput = document.getElementById('nameInput');
+  const nameCount = document.getElementById('nameCount');
+  const saveNameBtn = document.getElementById('saveNameBtn');
+
+  // 本地狀態
+  let currentUserName = localStorage.getItem('buzzer_username') || '';
+  let roomStatus = 'LOCKED'; // 'LOCKED' | 'OPEN' | 'FINISHED'
+  let hasWonThisRound = false;
+
+  groupBadge.innerText = `第 ${groupId} 組`;
+
+  // 1. 姓名處理
+  function showNameModal() {
+    nameModal.style.display = 'flex';
+    nameInput.value = currentUserName;
+    nameCount.innerText = currentUserName.length;
+    setTimeout(() => nameInput.focus(), 150);
+  }
+
+  function hideNameModal() {
+    nameModal.style.display = 'none';
+  }
+
+  nameInput.addEventListener('input', () => {
+    nameCount.innerText = nameInput.value.length;
+  });
+
+  saveNameBtn.addEventListener('click', () => {
+    const val = nameInput.value.trim().substring(0, 16);
+    if (!val) {
+      alert('請輸入有效的大名！');
+      return;
+    }
+    currentUserName = val;
+    localStorage.setItem('buzzer_username', currentUserName);
+    displayName.innerText = currentUserName;
+    hideNameModal();
+
+    if (socket && socket.connected) {
+      socket.emit('set_name', { name: currentUserName });
+    }
+  });
+
+  displayName.addEventListener('click', () => {
+    showNameModal();
+  });
+
+  // 如果第一次進入沒有大名，彈窗詢問
+  if (!currentUserName) {
+    showNameModal();
+  } else {
+    displayName.innerText = currentUserName;
+  }
+
+  // 2. Socket.IO 連線
+  const socket = io();
+
+  socket.on('connect', () => {
+    console.log('[Socket] 已連線至伺服器 ID:', socket.id);
+    socket.emit('join_room', {
+      groupId: groupId,
+      role: 'user',
+      name: currentUserName || '闖關者'
+    });
+  });
+
+  // 接收房間完整狀態 (初次加入或重整時)
+  socket.on('room_state', (data) => {
+    roomStatus = data.status;
+    updateUIState(data);
+  });
+
+  // 關主開通搶答
+  socket.on('buzzer_opened', (data) => {
+    roomStatus = 'OPEN';
+    hasWonThisRound = false;
+    updateStatusVisuals('OPEN');
+    showToast('⚡ 關主已開通！請立刻搶答！', 'toast-ready');
+  });
+
+  // 關主重置回合
+  socket.on('buzzer_reset', () => {
+    roomStatus = 'LOCKED';
+    hasWonThisRound = false;
+
+    // 恢復旋轉外環，關閉閃爍外環
+    outerSpinRing.style.display = 'block';
+    outerGlowRing.style.display = 'block';
+    winnerFlashRing.style.display = 'none';
+
+    // 恢復按鈕文字與造型
+    buzzerBtn.classList.remove('btn-won', 'shake-fail');
+    btnIcon.innerText = '❄️';
+    btnText.innerText = '搶答';
+    btnSub.innerText = 'PRESS';
+
+    updateStatusVisuals('LOCKED');
+    showToast('❄️ 關主解說中，請聽從指示準備搶答', 'toast-normal');
+  });
+
+  // 本人搶答成功 (中獎)
+  socket.on('you_won', (data) => {
+    hasWonThisRound = true;
+
+    // 核心要求：外環沒有很酷的外環旋繞了，而是外環呈現很炫的一閃一閃(銀白~黃)750毫秒交替閃爍！
+    outerSpinRing.style.display = 'none';
+    outerGlowRing.style.display = 'none';
+    winnerFlashRing.style.display = 'block';
+
+    buzzerBtn.classList.add('btn-won');
+    btnIcon.innerText = '🏆';
+    btnText.innerText = '搶中！';
+    btnSub.innerText = `第 ${data.rank} 名`;
+
+    showToast(`🎉 恭喜！您是第 ${data.rank} 位搶答成功！`, 'toast-win');
+
+    if ('vibrate' in navigator) {
+      try {
+        navigator.vibrate([200, 100, 300]);
+      } catch (e) {}
+    }
+  });
+
+  // 搶答名額已滿結束
+  socket.on('buzzer_finished', (data) => {
+    roomStatus = 'FINISHED';
+    updateStatusVisuals('FINISHED');
+    if (!hasWonThisRound) {
+      showToast('⌛ 本回合搶答名額已滿！', 'toast-normal');
+    }
+  });
+
+  // 偷跑或錯誤提示
+  socket.on('buzz_error', (data) => {
+    if (data.reason === 'LOCKED') {
+      triggerEarlyBuzzEffect();
+    } else {
+      showToast(data.message || '點擊無效', 'toast-warn');
+    }
+  });
+
+  // 3. 搶答按鈕點擊處理
+  buzzerBtn.addEventListener('click', handleBuzzClick);
+  buzzerBtn.addEventListener('touchstart', (e) => {
+    // 提升手機端響應靈敏度
+    e.preventDefault();
+    handleBuzzClick();
+  }, { passive: false });
+
+  function handleBuzzClick() {
+    if (hasWonThisRound) {
+      return;
+    }
+
+    // 偷跑判斷 (關主尚未開通)
+    if (roomStatus !== 'OPEN') {
+      triggerEarlyBuzzEffect();
+      // 向後端發送 buzz 事件，由伺服器再次仲裁校驗
+      socket.emit('buzz', { timestamp: Date.now() });
+      return;
+    }
+
+    // 正常搶答中，發送搶答信號
+    socket.emit('buzz', { timestamp: Date.now() });
+  }
+
+  // 偷跑時的特效：外環繼續維持很酷的旋繞動畫，給予震動反饋提示
+  function triggerEarlyBuzzEffect() {
+    buzzerBtn.classList.remove('shake-fail');
+    void buzzerBtn.offsetWidth; // 強制重繪以重啟動畫
+    buzzerBtn.classList.add('shake-fail');
+
+    showToast('⚠️ 關主尚未開通！偷跑無效，外環繼續旋轉！', 'toast-warn');
+
+    if ('vibrate' in navigator) {
+      try {
+        navigator.vibrate(100);
+      } catch (e) {}
+    }
+  }
+
+  function updateStatusVisuals(status) {
+    statusDot.className = 'status-indicator ' + status.toLowerCase();
+    if (status === 'LOCKED') {
+      roomStatusText.innerText = '解說待命中';
+      roomStatusText.style.color = '#ff8a80';
+    } else if (status === 'OPEN') {
+      roomStatusText.innerText = '搶答進行中';
+      roomStatusText.style.color = '#69f0ae';
+    } else if (status === 'FINISHED') {
+      roomStatusText.innerText = '已公佈結果';
+      roomStatusText.style.color = '#ffff8d';
+    }
+  }
+
+  function showToast(text, className) {
+    statusToast.className = 'status-toast ' + className;
+    statusToast.innerText = text;
+  }
+
+  function updateUIState(data) {
+    updateStatusVisuals(data.status);
+    const myId = socket.id;
+    const isWinner = data.winners && data.winners.find(w => w.id === myId);
+
+    if (isWinner) {
+      hasWonThisRound = true;
+      outerSpinRing.style.display = 'none';
+      outerGlowRing.style.display = 'none';
+      winnerFlashRing.style.display = 'block';
+
+      buzzerBtn.classList.add('btn-won');
+      btnIcon.innerText = '🏆';
+      btnText.innerText = '搶中！';
+      btnSub.innerText = `第 ${isWinner.rank} 名`;
+      showToast(`🎉 恭喜！您搶得第 ${isWinner.rank} 名！`, 'toast-win');
+    } else if (data.status === 'OPEN') {
+      showToast('⚡ 關主已開通！請立刻搶答！', 'toast-ready');
+    } else if (data.status === 'FINISHED') {
+      showToast('⌛ 本回合已結束', 'toast-normal');
+    } else {
+      showToast('❄️ 關主解說中，請聽從指示準備搶答', 'toast-normal');
+    }
+  }
+
+})();

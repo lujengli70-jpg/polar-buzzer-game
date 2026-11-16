@@ -1,0 +1,295 @@
+const express = require('express');
+const http = require('http');
+const path = require('path');
+const { Server } = require('socket.io');
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, {
+  cors: {
+    origin: '*',
+    methods: ['GET', 'POST']
+  }
+});
+
+const PORT = process.env.PORT || 8081;
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '13572468';
+const TOTAL_ROOMS = 8; // 0 到 7 組共 8 組
+
+// 初始化 8 個房間狀態
+const rooms = {};
+for (let i = 0; i < TOTAL_ROOMS; i++) {
+  rooms[String(i)] = {
+    groupId: String(i),
+    status: 'LOCKED', // 'LOCKED' | 'OPEN' | 'FINISHED'
+    maxWinners: 1,    // 預設最低 1 位
+    winners: [],      // [{ id, name, buzzTime, deltaMs, rank }]
+    users: {},        // socketId -> { name, joinedAt }
+    openedAt: null
+  };
+}
+
+function getRoomState(groupId) {
+  const room = rooms[groupId];
+  if (!room) return null;
+  return {
+    groupId: room.groupId,
+    status: room.status,
+    maxWinners: room.maxWinners,
+    winners: room.winners,
+    users: room.users,
+    openedAt: room.openedAt
+  };
+}
+
+// 靜態資源目錄
+app.use(express.static(path.join(__dirname, 'public')));
+
+// 根目錄導引頁面 (方便查看所有 8 組入口)
+app.get('/', (req, res) => {
+  let roomLinks = '';
+  for (let i = 0; i < TOTAL_ROOMS; i++) {
+    roomLinks += `
+      <div style="background: rgba(13, 27, 54, 0.7); border: 1px solid rgba(0, 240, 255, 0.3); border-radius: 12px; padding: 16px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
+        <span style="font-weight: 700; font-size: 1.1rem; color: #00f0ff;">第 ${i} 組</span>
+        <div>
+          <a href="/${i}/user" target="_blank" style="display: inline-block; padding: 8px 16px; background: #0088cc; color: white; text-decoration: none; border-radius: 8px; margin-right: 8px; font-weight: 600;">📱 手機搶答端</a>
+          <a href="/${i}/admin" target="_blank" style="display: inline-block; padding: 8px 16px; background: #37474f; color: white; text-decoration: none; border-radius: 8px; font-weight: 600;">🛡️ 關主控制台</a>
+        </div>
+      </div>
+    `;
+  }
+
+  res.send(`
+    <!DOCTYPE html>
+    <html lang="zh-TW">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>極地爭霸搶答系統 - 組別大廳</title>
+      <link rel="stylesheet" href="/css/common.css">
+    </head>
+    <body style="padding: 24px; max-width: 650px; margin: 0 auto;">
+      <div class="snowfall"></div>
+      <div class="ice-panel" style="padding: 24px; margin-bottom: 20px; text-align: center;">
+        <h1 class="ice-title" style="margin-bottom: 8px;">❄️ 極地爭霸 多組搶答系統 ❄️</h1>
+        <p class="ice-subtitle">共支援 8 組團隊 (0 ~ 7) 同時在線獨立闖關</p>
+      </div>
+      <div class="ice-panel" style="padding: 20px;">
+        <h3 style="margin-bottom: 16px; color: var(--ice-white);">請選擇進入的組別：</h3>
+        ${roomLinks}
+      </div>
+    </body>
+    </html>
+  `);
+});
+
+// 使用者手機端路徑: /:groupId/user
+app.get('/:groupId/user', (req, res) => {
+  const { groupId } = req.params;
+  if (!rooms[groupId]) {
+    return res.status(404).send('無效的組別編號 (僅支援 0 ~ 7 組)');
+  }
+  res.sendFile(path.join(__dirname, 'public', 'user.html'));
+});
+
+// 關主控制台路徑: /:groupId/admin
+app.get('/:groupId/admin', (req, res) => {
+  const { groupId } = req.params;
+  if (!rooms[groupId]) {
+    return res.status(404).send('無效的組別編號 (僅支援 0 ~ 7 組)');
+  }
+  res.sendFile(path.join(__dirname, 'public', 'admin.html'));
+});
+
+// Socket.IO 即時雙向通訊
+io.on('connection', (socket) => {
+
+  // 加入組別房間
+  socket.on('join_room', (data, callback) => {
+    const groupId = String(data.groupId || '0');
+    if (!rooms[groupId]) {
+      if (typeof callback === 'function') callback({ success: false, message: '組別不存在' });
+      return;
+    }
+
+    const room = rooms[groupId];
+
+    if (data.role === 'admin') {
+      // 驗證關主密碼
+      if (data.password !== ADMIN_PASSWORD) {
+        if (typeof callback === 'function') callback({ success: false, message: '密碼錯誤' });
+        return;
+      }
+      socket.join(`room_${groupId}`);
+      socket.data = { groupId, role: 'admin' };
+      if (typeof callback === 'function') {
+        callback({ success: true, state: getRoomState(groupId) });
+      }
+    } else {
+      // 闖關者加入
+      const cleanName = (data.name || '闖關者').trim().substring(0, 16) || '闖關者';
+      socket.join(`room_${groupId}`);
+      socket.data = { groupId, role: 'user', name: cleanName };
+      room.users[socket.id] = { name: cleanName, joinedAt: Date.now() };
+
+      socket.emit('room_state', getRoomState(groupId));
+      io.to(`room_${groupId}`).emit('user_list_update', { users: room.users });
+
+      if (typeof callback === 'function') {
+        callback({ success: true, state: getRoomState(groupId) });
+      }
+    }
+  });
+
+  // 使用者更新暱稱
+  socket.on('set_name', (data) => {
+    if (!socket.data || socket.data.role !== 'user') return;
+    const { groupId } = socket.data;
+    const room = rooms[groupId];
+    if (!room) return;
+
+    const cleanName = (data.name || '').trim().substring(0, 16) || '闖關者';
+    socket.data.name = cleanName;
+    if (room.users[socket.id]) {
+      room.users[socket.id].name = cleanName;
+    }
+    io.to(`room_${groupId}`).emit('user_list_update', { users: room.users });
+  });
+
+  // 關主設定本回合名額 (1 ~ 8)
+  socket.on('admin_set_max_winners', (data) => {
+    if (!socket.data || socket.data.role !== 'admin') return;
+    const { groupId } = socket.data;
+    const room = rooms[groupId];
+    if (!room) return;
+
+    const count = Math.max(1, Math.min(8, parseInt(data.maxWinners, 10) || 1));
+    room.maxWinners = count;
+
+    io.to(`room_${groupId}`).emit('room_state', getRoomState(groupId));
+  });
+
+  // 關主點擊「允許開通」 (請搶答)
+  socket.on('admin_open', () => {
+    if (!socket.data || socket.data.role !== 'admin') return;
+    const { groupId } = socket.data;
+    const room = rooms[groupId];
+    if (!room) return;
+
+    room.status = 'OPEN';
+    room.winners = [];
+    room.openedAt = Date.now();
+
+    io.to(`room_${groupId}`).emit('buzzer_opened', {
+      status: 'OPEN',
+      openedAt: room.openedAt
+    });
+  });
+
+  // 關主點擊「重置恢復」 (下一輪解說待命)
+  socket.on('admin_reset', () => {
+    if (!socket.data || socket.data.role !== 'admin') return;
+    const { groupId } = socket.data;
+    const room = rooms[groupId];
+    if (!room) return;
+
+    room.status = 'LOCKED';
+    room.winners = [];
+    room.openedAt = null;
+
+    io.to(`room_${groupId}`).emit('buzzer_reset', {
+      status: 'LOCKED'
+    });
+  });
+
+  // 使用者按下搶答按鈕
+  socket.on('buzz', () => {
+    if (!socket.data || socket.data.role !== 'user') return;
+    const { groupId } = socket.data;
+    const room = rooms[groupId];
+    if (!room) return;
+
+    // 偷跑判斷 (未開通時按下)
+    if (room.status !== 'OPEN') {
+      socket.emit('buzz_error', {
+        reason: 'LOCKED',
+        message: '關主尚未允許開通，搶答無效！'
+      });
+      return;
+    }
+
+    // 檢查是否已在錄取榜單中
+    const alreadyWon = room.winners.some((w) => w.id === socket.id);
+    if (alreadyWon) return;
+
+    // 名額已滿防護
+    if (room.winners.length >= room.maxWinners) {
+      socket.emit('buzz_error', {
+        reason: 'FULL',
+        message: '名額已滿，搶答結束！'
+      });
+      return;
+    }
+
+    // 記錄勝出者 (後端時間戳精準毫秒裁定)
+    const now = Date.now();
+    const rank = room.winners.length + 1;
+    const deltaMs = room.openedAt ? (now - room.openedAt) : 0;
+
+    const winner = {
+      id: socket.id,
+      name: socket.data.name || '闖關者',
+      buzzTime: now,
+      deltaMs: deltaMs,
+      rank: rank
+    };
+
+    room.winners.push(winner);
+
+    // 單獨通知中獎者本人：觸發 750ms 銀白~黃交替高頻閃爍動畫
+    socket.emit('you_won', {
+      rank: winner.rank,
+      name: winner.name,
+      deltaMs: winner.deltaMs
+    });
+
+    // 廣播給房間所有人 (關主端即時呈現該名字，其他使用者知曉現況)
+    io.to(`room_${groupId}`).emit('buzz_update', {
+      winners: room.winners,
+      maxWinners: room.maxWinners,
+      status: room.status
+    });
+
+    // 達標即結算
+    if (room.winners.length >= room.maxWinners) {
+      room.status = 'FINISHED';
+      io.to(`room_${groupId}`).emit('buzzer_finished', {
+        winners: room.winners,
+        maxWinners: room.maxWinners
+      });
+    }
+  });
+
+  // 連線中斷處理
+  socket.on('disconnect', () => {
+    if (socket.data && socket.data.groupId && socket.data.role === 'user') {
+      const { groupId } = socket.data;
+      const room = rooms[groupId];
+      if (room && room.users[socket.id]) {
+        delete room.users[socket.id];
+        io.to(`room_${groupId}`).emit('user_list_update', { users: room.users });
+      }
+    }
+  });
+});
+
+// 啟動伺服器
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`=================================================`);
+  console.log(`❄️  極地爭霸 多組即時搶答系統已啟動`);
+  console.log(`🌐 本地存取網址: http://localhost:${PORT}`);
+  console.log(`📡 預設支援 8 組房間: 0 ~ 7`);
+  console.log(`🛡️ 關主預設密碼: ${ADMIN_PASSWORD}`);
+  console.log(`=================================================`);
+});

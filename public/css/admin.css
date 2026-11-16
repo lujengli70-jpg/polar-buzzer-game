@@ -1,0 +1,299 @@
+/* ==========================================================
+   關主後台管理端樣式 (Admin Console CSS)
+   ========================================================== */
+
+.admin-container {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 100vh;
+  position: relative;
+  z-index: 10;
+}
+
+/* 關主頂部導航 */
+.admin-header {
+  padding: 16px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.header-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* 控制區域 */
+.control-card {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.setting-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(180, 225, 255, 0.12);
+}
+
+.setting-label {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--ice-crystal);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 下拉選單風格 */
+.ice-select {
+  background: rgba(4, 18, 38, 0.85);
+  border: 1px solid rgba(0, 240, 255, 0.4);
+  color: var(--ice-white);
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  outline: none;
+  cursor: pointer;
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.2);
+}
+
+.ice-select option {
+  background: #091a33;
+  color: #fff;
+}
+
+/* 大按鈕區域 */
+.action-buttons-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+/* 允許開通超大按鈕 */
+.btn-open-buzzer {
+  width: 100%;
+  padding: 22px 18px;
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: 2px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #00b0ff 0%, #00e676 100%);
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  color: #032015;
+  cursor: pointer;
+  box-shadow:
+    0 8px 25px rgba(0, 230, 118, 0.45),
+    inset 0 2px 6px rgba(255, 255, 255, 0.5);
+  transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.6);
+}
+
+.btn-open-buzzer:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(0, 230, 118, 0.65);
+}
+
+.btn-open-buzzer:active {
+  transform: scale(0.96);
+  box-shadow: 0 4px 15px rgba(0, 230, 118, 0.5);
+}
+
+.btn-open-buzzer:disabled {
+  background: linear-gradient(135deg, #37474f 0%, #455a64 100%);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #90a4ae;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+/* 重置恢復按鈕 */
+.btn-reset-round {
+  width: 100%;
+  padding: 16px;
+  font-size: 1.15rem;
+  font-weight: 700;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #263238 0%, #37474f 100%);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #cfd8dc;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-reset-round:active {
+  transform: scale(0.97);
+  background: #212c31;
+}
+
+/* 狀態橫條 */
+.state-banner {
+  padding: 14px 20px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.state-banner.locked {
+  background: rgba(255, 82, 82, 0.15);
+  border: 1px solid rgba(255, 82, 82, 0.4);
+  color: #ff8a80;
+}
+
+.state-banner.open {
+  background: rgba(0, 230, 118, 0.18);
+  border: 1px solid rgba(0, 230, 118, 0.6);
+  color: #69f0ae;
+  box-shadow: 0 0 16px rgba(0, 230, 118, 0.25);
+}
+
+.state-banner.finished {
+  background: rgba(255, 214, 0, 0.18);
+  border: 1px solid rgba(255, 214, 0, 0.6);
+  color: #ffff8d;
+}
+
+/* 搶答成果榜單 */
+.winners-board {
+  padding: 20px;
+}
+
+.winners-board-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--ice-white);
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.winner-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 80px;
+}
+
+.winner-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: rgba(10, 25, 48, 0.7);
+  border: 1px solid rgba(255, 230, 0, 0.4);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  animation: slideInRank 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.winner-item.rank-1 {
+  border-color: #ffe600;
+  background: linear-gradient(90deg, rgba(255, 230, 0, 0.22) 0%, rgba(10, 25, 48, 0.8) 100%);
+  box-shadow: 0 0 20px rgba(255, 230, 0, 0.35);
+}
+
+.winner-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.winner-rank {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #ffe600;
+  color: #1a1500;
+  font-weight: 800;
+  font-size: 1.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 10px #ffe600;
+}
+
+.winner-item:not(.rank-1) .winner-rank {
+  background: #b0bec5;
+  color: #212121;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.5);
+}
+
+.winner-name {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 1px;
+}
+
+.winner-time {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--cyan-neon);
+  font-family: monospace;
+}
+
+.empty-winners {
+  text-align: center;
+  color: rgba(165, 216, 255, 0.45);
+  padding: 30px 10px;
+  font-size: 0.95rem;
+}
+
+@keyframes slideInRank {
+  0% { transform: translateY(-15px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+/* 在線成員列表折疊卡片 */
+.contestants-card {
+  padding: 16px 20px;
+}
+
+.contestants-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ice-crystal);
+}
+
+.contestants-chips {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip-user {
+  padding: 4px 10px;
+  background: rgba(0, 240, 255, 0.1);
+  border: 1px solid rgba(0, 240, 255, 0.25);
+  border-radius: 16px;
+  font-size: 0.82rem;
+  color: var(--ice-white);
+}

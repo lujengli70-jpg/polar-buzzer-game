@@ -1,0 +1,266 @@
+/* ==========================================================
+   通用樣式：極地寒冬科技風 (Winter Cyber Frost Theme)
+   ========================================================== */
+
+:root {
+  /* 寒冬科技色票 */
+  --bg-deep-ice: #050b14;             /* 極地深海黑夜背景 */
+  --bg-frost-card: rgba(13, 27, 54, 0.65); /* 霜凍半透明玻璃底色 */
+  --frost-border: rgba(180, 225, 255, 0.25); /* 冰晶微光邊框 */
+  --frost-glow: rgba(130, 210, 255, 0.35);  /* 冰藍漫射光暈 */
+
+  --cyan-neon: #00f0ff;               /* 冰封霓虹青藍 */
+  --cyan-glow: rgba(0, 240, 255, 0.5);
+  --ice-white: #eaf6ff;               /* 霜雪冷白 */
+  --ice-crystal: #9fd3f7;             /* 冰晶淡藍 */
+  --ice-dark: #071526;                /* 冰川暗藍 */
+
+  --alert-yellow: #ffe600;            /* 搶中明黃 */
+  --alert-yellow-glow: rgba(255, 230, 0, 0.7);
+  --silver-white: #ffffff;
+  --silver-glow: rgba(255, 255, 255, 0.85);
+
+  --status-locked: #ff5252;           /* 待命中紅 */
+  --status-open: #00e676;             /* 搶答中綠 */
+  --status-finished: #ffd600;         /* 結束黃 */
+
+  --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Microsoft JhengHei", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow-x: hidden;
+}
+
+body {
+  font-family: var(--font-family);
+  background-color: var(--bg-deep-ice);
+  /* 極夜星空與極光漸層 */
+  background-image:
+    radial-gradient(ellipse at 50% -10%, rgba(30, 100, 180, 0.45) 0%, transparent 65%),
+    radial-gradient(circle at 85% 85%, rgba(0, 240, 255, 0.08) 0%, transparent 50%),
+    linear-gradient(180deg, #071220 0%, #03060a 100%);
+  color: var(--ice-white);
+  min-height: 100vh;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ==========================================================
+   背景動態：飄雪 / 冰晶粒子 (純 CSS 雪花效果)
+   ========================================================== */
+.snowfall {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    radial-gradient(2px 2px at 20px 30px, #ffffff, rgba(0,0,0,0)),
+    radial-gradient(3px 3px at 50px 80px, rgba(165, 216, 255, 0.85), rgba(0,0,0,0)),
+    radial-gradient(1.5px 1.5px at 100px 45px, #ffffff, rgba(0,0,0,0)),
+    radial-gradient(2.5px 2.5px at 160px 130px, rgba(200, 240, 255, 0.75), rgba(0,0,0,0)),
+    radial-gradient(1px 1px at 180px 190px, rgba(255, 255, 255, 0.9), rgba(0,0,0,0));
+  background-size: 220px 220px;
+  animation: snowDrift 12s linear infinite;
+  opacity: 0.8;
+}
+
+@keyframes snowDrift {
+  0% {
+    background-position: 0px 0px, 0px 0px, 0px 0px, 0px 0px, 0px 0px;
+  }
+  100% {
+    background-position: 40px 220px, 90px 440px, -40px 330px, 20px 280px, 70px 350px;
+  }
+}
+
+/* ==========================================================
+   毛玻璃/冰封感容器 (Frosted Ice Container)
+   ========================================================== */
+.ice-panel {
+  background: var(--bg-frost-card);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--frost-border);
+  border-radius: 18px;
+  box-shadow:
+    0 8px 32px 0 rgba(0, 10, 25, 0.6),
+    inset 0 0 16px rgba(180, 230, 255, 0.08);
+  position: relative;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.ice-panel::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--cyan-neon), transparent);
+  opacity: 0.8;
+}
+
+/* ==========================================================
+   冷光字體與標題
+   ========================================================== */
+.ice-title {
+  color: var(--ice-white);
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-shadow:
+    0 0 10px rgba(0, 240, 255, 0.65),
+    0 0 22px rgba(0, 240, 255, 0.25);
+}
+
+.ice-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: rgba(0, 240, 255, 0.12);
+  border: 1px solid rgba(0, 240, 255, 0.35);
+  color: var(--cyan-neon);
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.2);
+}
+
+/* ==========================================================
+   冷光輸入框
+   ========================================================== */
+.ice-input {
+  width: 100%;
+  padding: 13px 16px;
+  background: rgba(4, 18, 38, 0.75);
+  border: 1px solid rgba(0, 240, 255, 0.35);
+  border-radius: 12px;
+  color: var(--ice-white);
+  font-size: 1.05rem;
+  outline: none;
+  transition: all 0.25s ease;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.ice-input:focus {
+  border-color: var(--cyan-neon);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.5),
+    0 0 14px var(--cyan-glow);
+}
+
+.ice-input::placeholder {
+  color: rgba(165, 216, 255, 0.4);
+}
+
+/* ==========================================================
+   冷光按鈕
+   ========================================================== */
+.ice-btn {
+  padding: 12px 24px;
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--frost-border);
+  transition: all 0.25s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+}
+
+.ice-btn-primary {
+  background: linear-gradient(135deg, #0088cc 0%, #00f0ff 100%);
+  border-color: rgba(0, 240, 255, 0.6);
+  color: #031525;
+  font-weight: 700;
+  text-shadow: none;
+  box-shadow: 0 0 18px rgba(0, 240, 255, 0.45);
+}
+
+.ice-btn-primary:active {
+  transform: scale(0.97);
+  box-shadow: 0 0 25px rgba(0, 240, 255, 0.7);
+}
+
+.ice-btn-reset {
+  background: linear-gradient(135deg, #37474f 0%, #607d8b 100%);
+  border-color: rgba(255, 255, 255, 0.3);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.ice-btn-reset:active {
+  transform: scale(0.97);
+}
+
+/* ==========================================================
+   狀態燈
+   ========================================================== */
+.status-indicator {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.status-indicator.locked {
+  background: var(--status-locked);
+  box-shadow: 0 0 8px var(--status-locked);
+}
+.status-indicator.open {
+  background: var(--status-open);
+  box-shadow: 0 0 10px var(--status-open);
+  animation: pulseOpen 1s infinite alternate;
+}
+.status-indicator.finished {
+  background: var(--status-finished);
+  box-shadow: 0 0 8px var(--status-finished);
+}
+
+@keyframes pulseOpen {
+  0% { transform: scale(0.9); opacity: 0.7; }
+  100% { transform: scale(1.2); opacity: 1; }
+}
+
+/* ==========================================================
+   對話框遮罩
+   ========================================================== */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 8, 18, 0.85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.modal-content {
+  width: 100%;
+  max-width: 380px;
+  padding: 28px 24px;
+  text-align: center;
+}

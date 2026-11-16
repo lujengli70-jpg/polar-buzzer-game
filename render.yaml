@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: polar-buzzer-game
+    env: node
+    plan: free
+    region: singapore
+    buildCommand: npm install
+    startCommand: node server.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ADMIN_PASSWORD
+        value: 13572468

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>極地爭霸 - 手機搶答端</title>
+  <link rel="stylesheet" href="/css/common.css">
+  <link rel="stylesheet" href="/css/user.css">
+</head>
+<body>
+  <!-- 背景飄雪 -->
+  <div class="snowfall"></div>
+
+  <!-- 輸入大名彈窗 (最多16字元) -->
+  <div class="modal-overlay" id="nameModal" style="display: none;">
+    <div class="ice-panel modal-content">
+      <div style="font-size: 2.2rem; margin-bottom: 10px;">❄️</div>
+      <h2 class="ice-title" style="margin-bottom: 8px;">極地闖關搶答</h2>
+      <p class="ice-subtitle" style="margin-bottom: 20px;">請輸入您的大名進入房間</p>
+      
+      <div style="margin-bottom: 18px; text-align: left;">
+        <label style="font-size: 0.85rem; color: var(--ice-crystal); display: block; margin-bottom: 6px;">
+          闖關者姓名 (最多 16 字元)
+        </label>
+        <input 
+          type="text" 
+          id="nameInput" 
+          class="ice-input" 
+          maxlength="16" 
+          placeholder="例如: 冰原戰神小明" 
+          autocomplete="off"
+        >
+        <div style="text-align: right; font-size: 0.75rem; color: var(--ice-crystal); margin-top: 4px;">
+          <span id="nameCount">0</span>/16 字元
+        </div>
+      </div>
+
+      <button id="saveNameBtn" class="ice-btn ice-btn-primary" style="width: 100%;">
+        進入戰場 🚀
+      </button>
+    </div>
+  </div>
+
+  <!-- 主要畫面 -->
+  <div class="app-container">
+    <!-- 頂部資訊列 -->
+    <header class="ice-panel top-bar">
+      <div class="user-identity">
+        <span class="ice-badge" id="groupBadge">第 0 組</span>
+        <span class="user-name-tag" id="displayName" title="點擊修改名字">闖關者</span>
+      </div>
+      <div>
+        <span class="status-indicator locked" id="statusDot"></span>
+        <span id="roomStatusText" style="font-size: 0.85rem; font-weight: 600; color: var(--ice-crystal);">
+          解說待命中
+        </span>
+      </div>
+    </header>
+
+    <!-- 中央搶答舞台 -->
+    <main class="buzzer-stage">
+      <div class="buzzer-wrapper" id="buzzerWrapper">
+        <!-- 酷炫旋轉外環 (預設與偷跑時持續旋繞) -->
+        <div class="outer-ring-spin" id="outerSpinRing"></div>
+        <div class="outer-ring-glow" id="outerGlowRing"></div>
+
+        <!-- 獲勝者閃爍外環 (銀白~黃 750ms 高頻閃爍交替) -->
+        <div class="outer-ring-winner-flash" id="winnerFlashRing" style="display: none;"></div>
+
+        <!-- 搶答按鈕本體 -->
+        <button class="buzzer-btn" id="buzzerBtn" aria-label="搶答按鈕">
+          <span class="btn-icon" id="btnIcon">❄️</span>
+          <span class="btn-text" id="btnText">搶答</span>
+          <span class="btn-sub" id="btnSub">PRESS</span>
+        </button>
+      </div>
+
+      <!-- 狀態即時提示 -->
+      <div class="status-toast toast-normal" id="statusToast">
+        ❄️ 關主解說中，請聽從指示準備搶答
+      </div>
+    </main>
+
+    <!-- 底部備註 -->
+    <footer class="footer-hint">
+      極地冰封搶答系統・支援 8 組獨立對抗
+    </footer>
+  </div>
+
+  <!-- 引入 Socket.io 客戶端 -->
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/user.js"></script>
+</body>
+</html>

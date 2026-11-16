@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>極地爭霸 - 關主控制台</title>
+  <link rel="stylesheet" href="/css/common.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+  <!-- 背景飄雪 -->
+  <div class="snowfall"></div>
+
+  <!-- 關主登入彈窗 -->
+  <div class="modal-overlay" id="loginModal">
+    <div class="ice-panel modal-content">
+      <div style="font-size: 2.2rem; margin-bottom: 8px;">🛡️</div>
+      <h2 class="ice-title" style="margin-bottom: 6px;">關主管理登入</h2>
+      <p class="ice-subtitle" style="margin-bottom: 20px;">請輸入認證密碼以管理此房間</p>
+      
+      <div style="margin-bottom: 14px; text-align: left;">
+        <label style="font-size: 0.85rem; color: var(--ice-crystal); display: block; margin-bottom: 6px;">
+          管理員帳號
+        </label>
+        <input 
+          type="text" 
+          id="adminAccountInput" 
+          class="ice-input" 
+          value="admin" 
+          readonly 
+          style="opacity: 0.8; cursor: not-allowed;"
+        >
+      </div>
+
+      <div style="margin-bottom: 22px; text-align: left;">
+        <label style="font-size: 0.85rem; color: var(--ice-crystal); display: block; margin-bottom: 6px;">
+          關主通關密碼
+        </label>
+        <input 
+          type="password" 
+          id="adminPasswordInput" 
+          class="ice-input" 
+          placeholder="請輸入密碼 (預設: 13572468)"
+          autocomplete="current-password"
+        >
+        <div id="loginErrorMsg" style="color: #ff5252; font-size: 0.85rem; margin-top: 6px; display: none;">
+          ⚠️ 密碼輸入錯誤，請重新確認！
+        </div>
+      </div>
+
+      <button id="adminLoginBtn" class="ice-btn ice-btn-primary" style="width: 100%;">
+        解鎖控制台 🔐
+      </button>
+    </div>
+  </div>
+
+  <!-- 關主主操作介面 -->
+  <div class="admin-container" id="adminMainPanel" style="display: none;">
+    <!-- 頂部資訊卡 -->
+    <header class="ice-panel admin-header">
+      <div class="header-title-group">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span class="ice-badge" id="adminGroupBadge">第 0 組</span>
+          <span class="ice-title" style="font-size: 1.25rem;">關主控制台</span>
+        </div>
+        <div style="font-size: 0.82rem; color: var(--ice-crystal);">
+          闖關者連結：<span id="userUrlPreview" style="color: var(--cyan-neon); font-family: monospace;"></span>
+        </div>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <button id="copyUrlBtn" class="ice-btn ice-btn-reset" style="padding: 8px 14px; font-size: 0.85rem;">
+          📋 複製連結
+        </button>
+      </div>
+    </header>
+
+    <!-- 狀態指示橫條 -->
+    <div class="state-banner locked" id="adminStateBanner">
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <span class="status-indicator locked" id="adminStatusDot"></span>
+        <span id="adminStatusText">當前狀態：[解說待命]</span>
+      </div>
+      <div style="font-size: 0.85rem; font-weight: normal; opacity: 0.85;" id="adminSubStatusText">
+        等待關主下達指令
+      </div>
+    </div>
+
+    <!-- 核心操作控制卡 -->
+    <section class="ice-panel control-card">
+      <!-- 回合設定：搶答名額下拉式選單 -->
+      <div class="setting-row">
+        <div class="setting-label">
+          <span>🎯 本回合獲勝名額：</span>
+        </div>
+        <select id="maxWinnersSelect" class="ice-select">
+          <option value="1" selected>首位 1 名 (最快搶答)</option>
+          <option value="2">前 2 名</option>
+          <option value="3">前 3 名</option>
+          <option value="4">前 4 名</option>
+          <option value="5">前 5 名</option>
+          <option value="6">前 6 名</option>
+          <option value="7">前 7 名</option>
+          <option value="8">前 8 名</option>
+        </select>
+      </div>
+
+      <!-- 操作按鈕組 -->
+      <div class="action-buttons-grid">
+        <!-- 允許開通大按鈕 -->
+        <button id="openBuzzerBtn" class="btn-open-buzzer">
+          <span>⚡ 允許開通 (請搶答)</span>
+        </button>
+
+        <!-- 重置按鈕 -->
+        <button id="resetRoundBtn" class="btn-reset-round">
+          <span>🔄 重置恢復 (下一輪解說)</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 即時搶答戰果公佈榜 -->
+    <section class="ice-panel winners-board">
+      <div class="winners-board-title">
+        <span>🏆 即時搶答榜單</span>
+        <span id="winnersCountBadge" style="font-size: 0.85rem; color: var(--cyan-neon);">
+          已錄取: 0 / 1 名
+        </span>
+      </div>
+
+      <div class="winner-list" id="winnerList">
+        <div class="empty-winners" id="emptyWinnerHint">
+          ❄️ 尚未有闖關者搶答成功，等待開通中...
+        </div>
+      </div>
+    </section>
+
+    <!-- 在線參賽者資訊 -->
+    <section class="ice-panel contestants-card">
+      <div class="contestants-summary">
+        <span>👥 本組在線闖關者 (<span id="onlineCount">0</span> 人)</span>
+      </div>
+      <div class="contestants-chips" id="contestantsChips">
+        <span style="font-size: 0.8rem; color: rgba(165,216,255,0.4);">尚無使用者在線</span>
+      </div>
+    </section>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,255 @@
+// ==========================================================
+// 關主後台管理端邏輯 (Admin Console Logic)
+// ==========================================================
+
+(function() {
+  // 解析 URL 取得組別編號 (例如 /0/admin -> groupId = 0)
+  const pathSegments = window.location.pathname.split('/').filter(Boolean);
+  let groupId = '0';
+  if (pathSegments.length > 0 && /^\d+$/.test(pathSegments[0])) {
+    const parsed = parseInt(pathSegments[0], 10);
+    if (parsed >= 0 && parsed <= 7) {
+      groupId = String(parsed);
+    }
+  }
+
+  // DOM 元素快取
+  const loginModal = document.getElementById('loginModal');
+  const adminPasswordInput = document.getElementById('adminPasswordInput');
+  const adminLoginBtn = document.getElementById('adminLoginBtn');
+  const loginErrorMsg = document.getElementById('loginErrorMsg');
+
+  const adminMainPanel = document.getElementById('adminMainPanel');
+  const adminGroupBadge = document.getElementById('adminGroupBadge');
+  const userUrlPreview = document.getElementById('userUrlPreview');
+  const copyUrlBtn = document.getElementById('copyUrlBtn');
+
+  const adminStateBanner = document.getElementById('adminStateBanner');
+  const adminStatusDot = document.getElementById('adminStatusDot');
+  const adminStatusText = document.getElementById('adminStatusText');
+  const adminSubStatusText = document.getElementById('adminSubStatusText');
+
+  const maxWinnersSelect = document.getElementById('maxWinnersSelect');
+  const openBuzzerBtn = document.getElementById('openBuzzerBtn');
+  const resetRoundBtn = document.getElementById('resetRoundBtn');
+
+  const winnersCountBadge = document.getElementById('winnersCountBadge');
+  const winnerList = document.getElementById('winnerList');
+  const emptyWinnerHint = document.getElementById('emptyWinnerHint');
+
+  const onlineCount = document.getElementById('onlineCount');
+  const contestantsChips = document.getElementById('contestantsChips');
+
+  // 初始化組別資訊
+  adminGroupBadge.innerText = `第 ${groupId} 組`;
+  const contestantUrl = `${window.location.origin}/${groupId}/user`;
+  userUrlPreview.innerText = contestantUrl;
+
+  copyUrlBtn.addEventListener('click', () => {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(contestantUrl).then(() => {
+        const orig = copyUrlBtn.innerText;
+        copyUrlBtn.innerText = '✅ 已複製！';
+        setTimeout(() => copyUrlBtn.innerText = orig, 1500);
+      });
+    } else {
+      prompt('請手動複製連結：', contestantUrl);
+    }
+  });
+
+  // 1. 關主登入邏輯
+  let savedPassword = sessionStorage.getItem(`admin_pwd_${groupId}`) || '';
+
+  const socket = io();
+
+  function attemptLogin(pwd) {
+    loginErrorMsg.style.display = 'none';
+    socket.emit('join_room', {
+      groupId: groupId,
+      role: 'admin',
+      password: pwd
+    }, (response) => {
+      if (response && response.success) {
+        sessionStorage.setItem(`admin_pwd_${groupId}`, pwd);
+        loginModal.style.display = 'none';
+        adminMainPanel.style.display = 'flex';
+        renderRoomState(response.state);
+      } else {
+        loginErrorMsg.style.display = 'block';
+        sessionStorage.removeItem(`admin_pwd_${groupId}`);
+      }
+    });
+  }
+
+  adminLoginBtn.addEventListener('click', () => {
+    const pwd = adminPasswordInput.value.trim();
+    if (!pwd) {
+      loginErrorMsg.style.display = 'block';
+      return;
+    }
+    attemptLogin(pwd);
+  });
+
+  adminPasswordInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      adminLoginBtn.click();
+    }
+  });
+
+  // 斷線重連或自動認證
+  socket.on('connect', () => {
+    if (savedPassword) {
+      attemptLogin(savedPassword);
+    }
+  });
+
+  // 2. 核心操作事件
+  // 設定獲勝人數
+  maxWinnersSelect.addEventListener('change', () => {
+    const val = parseInt(maxWinnersSelect.value, 10) || 1;
+    socket.emit('admin_set_max_winners', { maxWinners: val });
+  });
+
+  // 允許開通 (請搶答)
+  openBuzzerBtn.addEventListener('click', () => {
+    socket.emit('admin_open');
+  });
+
+  // 重置恢復 (下一輪解說)
+  resetRoundBtn.addEventListener('click', () => {
+    socket.emit('admin_reset');
+  });
+
+  // 3. 監聽後端廣播
+  socket.on('room_state', (data) => {
+    renderRoomState(data);
+  });
+
+  socket.on('buzzer_opened', (data) => {
+    updateStateDisplay('OPEN');
+    winnerList.innerHTML = '';
+    emptyWinnerHint.style.display = 'block';
+    emptyWinnerHint.innerText = '⚡ 搶答通道已開通！等待闖關者按下...';
+    updateWinnersBadge(0, parseInt(maxWinnersSelect.value, 10));
+  });
+
+  socket.on('buzz_update', (data) => {
+    renderWinners(data.winners, data.maxWinners);
+    if (data.status) {
+      updateStateDisplay(data.status);
+    }
+  });
+
+  socket.on('buzzer_finished', (data) => {
+    updateStateDisplay('FINISHED');
+    renderWinners(data.winners, data.maxWinners);
+  });
+
+  socket.on('buzzer_reset', (data) => {
+    updateStateDisplay('LOCKED');
+    winnerList.innerHTML = '';
+    emptyWinnerHint.style.display = 'block';
+    emptyWinnerHint.innerText = '❄️ 尚未有闖關者搶答成功，等待開通中...';
+    updateWinnersBadge(0, parseInt(maxWinnersSelect.value, 10));
+  });
+
+  socket.on('user_list_update', (data) => {
+    renderUsers(data.users);
+  });
+
+  // 4. 渲染函式
+  function renderRoomState(state) {
+    if (!state) return;
+    if (state.maxWinners) {
+      maxWinnersSelect.value = String(state.maxWinners);
+    }
+    updateStateDisplay(state.status);
+    renderWinners(state.winners, state.maxWinners);
+    if (state.users) {
+      renderUsers(state.users);
+    }
+  }
+
+  function updateStateDisplay(status) {
+    adminStateBanner.className = 'state-banner ' + status.toLowerCase();
+    adminStatusDot.className = 'status-indicator ' + status.toLowerCase();
+
+    if (status === 'LOCKED') {
+      adminStatusText.innerText = '當前狀態：[解說待命 ❄️]';
+      adminSubStatusText.innerText = '闖關者偷跑無效，外環旋轉中';
+      openBuzzerBtn.disabled = false;
+      openBuzzerBtn.innerHTML = '<span>⚡ 允許開通 (請搶答)</span>';
+    } else if (status === 'OPEN') {
+      adminStatusText.innerText = '當前狀態：[搶答進行中 ⚡]';
+      adminSubStatusText.innerText = '正在接收各闖關者手機按下信號...';
+      openBuzzerBtn.disabled = true;
+      openBuzzerBtn.innerHTML = '<span>📡 通道開放中，接收中...</span>';
+    } else if (status === 'FINISHED') {
+      adminStatusText.innerText = '當前狀態：[搶答額滿 / 公佈結果 🏆]';
+      adminSubStatusText.innerText = '名額已達上限，可點擊下方「重置恢復」進入下一輪';
+      openBuzzerBtn.disabled = true;
+      openBuzzerBtn.innerHTML = '<span>🏆 本回合已公佈結果</span>';
+    }
+  }
+
+  function renderWinners(winners, maxLimit) {
+    const list = winners || [];
+    const limit = maxLimit || parseInt(maxWinnersSelect.value, 10) || 1;
+    updateWinnersBadge(list.length, limit);
+
+    if (list.length === 0) {
+      winnerList.innerHTML = '';
+      emptyWinnerHint.style.display = 'block';
+      return;
+    }
+
+    emptyWinnerHint.style.display = 'none';
+    winnerList.innerHTML = '';
+
+    list.forEach((w) => {
+      const item = document.createElement('div');
+      item.className = 'winner-item' + (w.rank === 1 ? ' rank-1' : '');
+
+      const deltaText = w.deltaMs !== undefined ? `+${w.deltaMs} ms` : '首位抵達';
+
+      item.innerHTML = `
+        <div class="winner-left">
+          <div class="winner-rank">${w.rank}</div>
+          <div>
+            <div class="winner-name">${escapeHtml(w.name)}</div>
+            <div style="font-size: 0.75rem; color: rgba(165,216,255,0.6);">ID: ${w.id.substring(0, 6)}...</div>
+          </div>
+        </div>
+        <div class="winner-time">${deltaText}</div>
+      `;
+      winnerList.appendChild(item);
+    });
+  }
+
+  function updateWinnersBadge(current, max) {
+    winnersCountBadge.innerText = `已錄取: ${current} / ${max} 名`;
+  }
+
+  function renderUsers(usersMap) {
+    const users = Object.values(usersMap || {});
+    onlineCount.innerText = users.length;
+
+    if (users.length === 0) {
+      contestantsChips.innerHTML = '<span style="font-size: 0.8rem; color: rgba(165,216,255,0.4);">尚無使用者在線</span>';
+      return;
+    }
+
+    contestantsChips.innerHTML = users.map(u => `
+      <span class="chip-user">👤 ${escapeHtml(u.name || '闖關者')}</span>
+    `).join('');
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+})();
