@@ -11,6 +11,28 @@
   <!-- 背景飄雪 -->
   <div class="snowfall"></div>
 
+  <!-- 設備重複連線鎖定遮罩 (禁止多開分頁) -->
+  <div class="modal-overlay" id="deviceLockModal" style="display: none; z-index: 9999;">
+    <div class="ice-panel modal-content" style="border-color: rgba(255, 82, 82, 0.6); box-shadow: 0 0 35px rgba(255, 82, 82, 0.45);">
+      <div style="font-size: 2.8rem; margin-bottom: 8px;">🔒❄️</div>
+      <h2 class="ice-title" style="color: #ff8a80; text-shadow: 0 0 10px rgba(255, 82, 82, 0.8); margin-bottom: 8px;">
+        禁止多開瀏覽器
+      </h2>
+      <p id="deviceLockMessage" class="ice-subtitle" style="color: #ffebee; line-height: 1.6; margin-bottom: 18px; font-size: 0.95rem;">
+        ⚠️ 偵測到本手機已有其他瀏覽器分頁正在連線中！<br>
+        為維護搶答公平性，同一台設備禁止開啟第二個瀏覽器分頁。
+      </p>
+      <div style="background: rgba(0, 0, 0, 0.45); padding: 14px; border-radius: 10px; margin-bottom: 20px; font-size: 0.85rem; color: var(--ice-crystal); text-align: left; line-height: 1.6;">
+        📌 <b>操作說明：</b><br>
+        1. 請關閉目前分頁，回到原先的分頁繼續搶答。<br>
+        2. 若原分頁已關閉，請點擊下方按鈕重新整理連線。
+      </div>
+      <button id="retryDeviceConnectBtn" class="ice-btn ice-btn-primary" style="width: 100%;">
+        🔄 重新連線
+      </button>
+    </div>
+  </div>
+
   <!-- 輸入大名彈窗 (最多16字元) -->
   <div class="modal-overlay" id="nameModal" style="display: none;">
     <div class="ice-panel modal-content">

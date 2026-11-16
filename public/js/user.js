@@ -13,7 +13,34 @@
     }
   }
 
+  // 設備與分頁唯一性識別碼 (防止同一手機多開分頁搶答)
+  let deviceId = localStorage.getItem('buzzer_device_uuid');
+  if (!deviceId) {
+    deviceId = 'dev_' + Math.random().toString(36).substring(2, 10) + '_' + Date.now();
+    localStorage.setItem('buzzer_device_uuid', deviceId);
+  }
+
+  let tabId = sessionStorage.getItem('buzzer_tab_uuid');
+  if (!tabId) {
+    tabId = 'tab_' + Math.random().toString(36).substring(2, 10) + '_' + Date.now();
+    sessionStorage.setItem('buzzer_tab_uuid', tabId);
+  }
+
   // DOM 元素快取
+  const deviceLockModal = document.getElementById('deviceLockModal');
+  const deviceLockMessage = document.getElementById('deviceLockMessage');
+  const retryDeviceConnectBtn = document.getElementById('retryDeviceConnectBtn');
+
+  retryDeviceConnectBtn.addEventListener('click', () => {
+    window.location.reload();
+  });
+
+  function showDeviceLockScreen(msg) {
+    if (msg) deviceLockMessage.innerHTML = msg.replace(/\n/g, '<br>');
+    deviceLockModal.style.display = 'flex';
+    nameModal.style.display = 'none';
+  }
+
   const groupBadge = document.getElementById('groupBadge');
   const displayName = document.getElementById('displayName');
   const statusDot = document.getElementById('statusDot');
@@ -91,8 +118,19 @@
     socket.emit('join_room', {
       groupId: groupId,
       role: 'user',
-      name: currentUserName || '闖關者'
+      name: currentUserName || '闖關者',
+      deviceId: deviceId,
+      tabId: tabId
+    }, (response) => {
+      if (response && response.success === false && response.reason === 'DEVICE_ALREADY_CONNECTED') {
+        showDeviceLockScreen(response.message);
+      }
     });
+  });
+
+  // 監聽設備鎖定事件 (已被其他分頁占用)
+  socket.on('device_locked', (data) => {
+    showDeviceLockScreen(data.message);
   });
 
   // 接收房間完整狀態 (初次加入或重整時)

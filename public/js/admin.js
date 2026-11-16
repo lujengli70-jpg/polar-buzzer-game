@@ -13,7 +13,34 @@
     }
   }
 
+  // 設備與分頁唯一性識別碼
+  let deviceId = localStorage.getItem('buzzer_device_uuid');
+  if (!deviceId) {
+    deviceId = 'dev_' + Math.random().toString(36).substring(2, 10) + '_' + Date.now();
+    localStorage.setItem('buzzer_device_uuid', deviceId);
+  }
+
+  let tabId = sessionStorage.getItem('buzzer_tab_uuid');
+  if (!tabId) {
+    tabId = 'tab_' + Math.random().toString(36).substring(2, 10) + '_' + Date.now();
+    sessionStorage.setItem('buzzer_tab_uuid', tabId);
+  }
+
   // DOM 元素快取
+  const adminDeviceLockModal = document.getElementById('adminDeviceLockModal');
+  const adminDeviceLockMessage = document.getElementById('adminDeviceLockMessage');
+  const retryAdminDeviceConnectBtn = document.getElementById('retryAdminDeviceConnectBtn');
+
+  retryAdminDeviceConnectBtn.addEventListener('click', () => {
+    window.location.reload();
+  });
+
+  function showAdminDeviceLock(msg) {
+    if (msg) adminDeviceLockMessage.innerHTML = msg.replace(/\n/g, '<br>');
+    adminDeviceLockModal.style.display = 'flex';
+    loginModal.style.display = 'none';
+  }
+
   const loginModal = document.getElementById('loginModal');
   const adminPasswordInput = document.getElementById('adminPasswordInput');
   const adminLoginBtn = document.getElementById('adminLoginBtn');
@@ -67,13 +94,17 @@
     socket.emit('join_room', {
       groupId: groupId,
       role: 'admin',
-      password: pwd
+      password: pwd,
+      deviceId: deviceId,
+      tabId: tabId
     }, (response) => {
       if (response && response.success) {
         sessionStorage.setItem(`admin_pwd_${groupId}`, pwd);
         loginModal.style.display = 'none';
         adminMainPanel.style.display = 'flex';
         renderRoomState(response.state);
+      } else if (response && response.reason === 'DEVICE_ALREADY_CONNECTED') {
+        showAdminDeviceLock(response.message);
       } else {
         loginErrorMsg.style.display = 'block';
         sessionStorage.removeItem(`admin_pwd_${groupId}`);
@@ -101,6 +132,10 @@
     if (savedPassword) {
       attemptLogin(savedPassword);
     }
+  });
+
+  socket.on('device_locked', (data) => {
+    showAdminDeviceLock(data.message);
   });
 
   // 2. 核心操作事件

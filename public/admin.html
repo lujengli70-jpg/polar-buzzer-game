@@ -11,6 +11,23 @@
   <!-- 背景飄雪 -->
   <div class="snowfall"></div>
 
+  <!-- 設備重複連線鎖定遮罩 (禁止多開分頁) -->
+  <div class="modal-overlay" id="adminDeviceLockModal" style="display: none; z-index: 9999;">
+    <div class="ice-panel modal-content" style="border-color: rgba(255, 82, 82, 0.6); box-shadow: 0 0 35px rgba(255, 82, 82, 0.45);">
+      <div style="font-size: 2.8rem; margin-bottom: 8px;">🔒❄️</div>
+      <h2 class="ice-title" style="color: #ff8a80; text-shadow: 0 0 10px rgba(255, 82, 82, 0.8); margin-bottom: 8px;">
+        禁止多開瀏覽器
+      </h2>
+      <p id="adminDeviceLockMessage" class="ice-subtitle" style="color: #ffebee; line-height: 1.6; margin-bottom: 18px; font-size: 0.95rem;">
+        ⚠️ 偵測到本設備已有其他瀏覽器分頁正在連線中！<br>
+        為維持系統連線一致性，同一台設備禁止開啟多個控制分頁。
+      </p>
+      <button id="retryAdminDeviceConnectBtn" class="ice-btn ice-btn-primary" style="width: 100%;">
+        🔄 重新連線
+      </button>
+    </div>
+  </div>
+
   <!-- 關主登入彈窗 -->
   <div class="modal-overlay" id="loginModal">
     <div class="ice-panel modal-content">

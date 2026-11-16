@@ -16,6 +16,10 @@ const PORT = process.env.PORT || 8081;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '13572468';
 const TOTAL_ROOMS = 8; // 0 到 7 組共 8 組
 
+// 設備在線狀態追蹤 (同一設備禁止開啟多個分頁或連線至多個房間)
+// deviceId -> { socketId, tabId, groupId, role, name, joinedAt }
+const activeDevices = new Map();
+
 // 初始化 8 個房間狀態
 const rooms = {};
 for (let i = 0; i < TOTAL_ROOMS; i++) {
@@ -113,6 +117,39 @@ io.on('connection', (socket) => {
       return;
     }
 
+    const deviceId = String(data.deviceId || '').trim();
+    const tabId = String(data.tabId || '').trim();
+
+    // 嚴格檢查設備重複連線 (單一設備禁止同時多開瀏覽器分頁)
+    if (deviceId) {
+      const existing = activeDevices.get(deviceId);
+      if (existing) {
+        const existingSocket = io.sockets.sockets.get(existing.socketId);
+        // 如果舊 Socket 還連線著且不是本 Socket
+        if (existingSocket && existingSocket.connected && existing.socketId !== socket.id) {
+          // 若是相同分頁重新整理 (tabId 一致)，允許接管並關閉舊連線
+          if (existing.tabId === tabId) {
+            existingSocket.disconnect(true);
+            activeDevices.delete(deviceId);
+          } else {
+            // 不同分頁或不同視窗 -> 嚴格阻擋！
+            const lockPayload = {
+              success: false,
+              reason: 'DEVICE_ALREADY_CONNECTED',
+              activeGroup: existing.groupId,
+              activeRole: existing.role,
+              message: `本手機設備已在「第 ${existing.groupId} 組」連線中！禁止開啟第二個瀏覽器分頁連線。`
+            };
+            if (typeof callback === 'function') callback(lockPayload);
+            socket.emit('device_locked', lockPayload);
+            return;
+          }
+        } else {
+          activeDevices.delete(deviceId);
+        }
+      }
+    }
+
     const room = rooms[groupId];
 
     if (data.role === 'admin') {
@@ -122,7 +159,19 @@ io.on('connection', (socket) => {
         return;
       }
       socket.join(`room_${groupId}`);
-      socket.data = { groupId, role: 'admin' };
+      socket.data = { groupId, role: 'admin', deviceId, tabId };
+
+      if (deviceId) {
+        activeDevices.set(deviceId, {
+          socketId: socket.id,
+          tabId: tabId,
+          groupId: groupId,
+          role: 'admin',
+          name: '關主',
+          joinedAt: Date.now()
+        });
+      }
+
       if (typeof callback === 'function') {
         callback({ success: true, state: getRoomState(groupId) });
       }
@@ -130,8 +179,19 @@ io.on('connection', (socket) => {
       // 闖關者加入
       const cleanName = (data.name || '闖關者').trim().substring(0, 16) || '闖關者';
       socket.join(`room_${groupId}`);
-      socket.data = { groupId, role: 'user', name: cleanName };
-      room.users[socket.id] = { name: cleanName, joinedAt: Date.now() };
+      socket.data = { groupId, role: 'user', name: cleanName, deviceId, tabId };
+      room.users[socket.id] = { name: cleanName, joinedAt: Date.now(), deviceId };
+
+      if (deviceId) {
+        activeDevices.set(deviceId, {
+          socketId: socket.id,
+          tabId: tabId,
+          groupId: groupId,
+          role: 'user',
+          name: cleanName,
+          joinedAt: Date.now()
+        });
+      }
 
       socket.emit('room_state', getRoomState(groupId));
       io.to(`room_${groupId}`).emit('user_list_update', { users: room.users });
@@ -273,6 +333,14 @@ io.on('connection', (socket) => {
 
   // 連線中斷處理
   socket.on('disconnect', () => {
+    // 釋放設備在線狀態
+    if (socket.data && socket.data.deviceId) {
+      const existing = activeDevices.get(socket.data.deviceId);
+      if (existing && existing.socketId === socket.id) {
+        activeDevices.delete(socket.data.deviceId);
+      }
+    }
+
     if (socket.data && socket.data.groupId && socket.data.role === 'user') {
       const { groupId } = socket.data;
       const room = rooms[groupId];
