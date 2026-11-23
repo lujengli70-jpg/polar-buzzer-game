@@ -5,11 +5,12 @@
 .admin-container {
   max-width: 680px;
   margin: 0 auto;
-  padding: 16px;
+  padding: 16px 16px 50px 16px;
   display: flex;
   flex-direction: column;
   gap: 16px;
   min-height: 100vh;
+  min-height: 100dvh;
   position: relative;
   z-index: 10;
 }
@@ -123,6 +124,16 @@
   transform: none;
 }
 
+/* 關主大按鈕在回合結束時轉為醒目的重置模式 */
+.btn-open-buzzer.btn-reset-mode {
+  background: linear-gradient(135deg, #ff6d00 0%, #ffab00 100%) !important;
+  border-color: #ffd180 !important;
+  color: #1a0c00 !important;
+  box-shadow: 0 8px 25px rgba(255, 109, 0, 0.55) !important;
+  cursor: pointer !important;
+  animation: pulseReset 1.5s infinite alternate;
+}
+
 /* 重置恢復按鈕 */
 .btn-reset-round {
   width: 100%;
@@ -144,6 +155,21 @@
 .btn-reset-round:active {
   transform: scale(0.97);
   background: #212c31;
+}
+
+/* 當搶答有人員產生或結束時，重置按鈕醒目高亮 */
+.btn-reset-round.highlight {
+  background: linear-gradient(135deg, #ff6f00 0%, #ffa000 100%) !important;
+  border-color: #ffe082 !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 20px rgba(255, 145, 0, 0.6) !important;
+  animation: pulseReset 1.5s infinite alternate;
+}
+
+@keyframes pulseReset {
+  0% { transform: scale(0.99); box-shadow: 0 0 14px rgba(255, 145, 0, 0.4); }
+  100% { transform: scale(1.02); box-shadow: 0 0 24px rgba(255, 145, 0, 0.85); }
 }
 
 /* 狀態橫條 */

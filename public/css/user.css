@@ -204,6 +204,43 @@
   40%, 80% { transform: translateX(8px) rotate(2deg); }
 }
 
+/* ==========================================================
+   結冰冷凍懲罰按鈕外觀 (Frozen Lockout)
+   ========================================================== */
+.buzzer-btn.btn-frozen {
+  background: radial-gradient(circle at 35% 30%, #305882 0%, #1a395c 50%, #0b1a2e 100%) !important;
+  border-color: #80d8ff !important;
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, 0.85),
+    inset 0 0 25px rgba(128, 216, 255, 0.5),
+    0 0 25px rgba(0, 229, 255, 0.6) !important;
+  cursor: not-allowed !important;
+  animation: frostShiver 0.25s infinite alternate ease-in-out !important;
+}
+
+.buzzer-btn.btn-frozen .btn-icon {
+  filter: drop-shadow(0 0 10px #80d8ff) !important;
+}
+
+.buzzer-btn.btn-frozen .btn-text {
+  color: #b3e5fc !important;
+  text-shadow: 0 0 12px #00e5ff !important;
+  font-size: 1.35rem !important;
+  letter-spacing: 1px !important;
+}
+
+.buzzer-btn.btn-frozen .btn-sub {
+  color: #ff8a80 !important;
+  font-weight: 800 !important;
+  font-size: 1rem !important;
+  font-family: monospace;
+}
+
+@keyframes frostShiver {
+  0% { transform: scale(0.95) rotate(-0.6deg); }
+  100% { transform: scale(0.95) rotate(0.6deg); }
+}
+
 /* 獲勝者按鈕外觀 */
 .btn-won {
   background: radial-gradient(circle at 35% 30%, #5d4800 0%, #302600 60%, #151100 100%) !important;
@@ -245,6 +282,15 @@
   border: 1px solid rgba(255, 82, 82, 0.4);
   color: #ff8a80;
   animation: shakeBtn 0.3s ease;
+}
+
+.toast-frozen {
+  background: rgba(255, 82, 82, 0.22);
+  border: 1px solid rgba(255, 82, 82, 0.65);
+  color: #ff8a80;
+  font-weight: 700;
+  box-shadow: 0 0 16px rgba(255, 82, 82, 0.4);
+  animation: shakeBtn 0.35s ease;
 }
 
 .toast-ready {

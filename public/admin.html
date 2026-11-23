@@ -1,24 +1,28 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>極地爭霸 - 關主控制台</title>
+  <title>成語急轉彎 - 關主控制台</title>
   <link rel="stylesheet" href="/css/common.css">
   <link rel="stylesheet" href="/css/admin.css">
 </head>
+
 <body>
   <!-- 背景飄雪 -->
   <div class="snowfall"></div>
 
   <!-- 設備重複連線鎖定遮罩 (禁止多開分頁) -->
   <div class="modal-overlay" id="adminDeviceLockModal" style="display: none; z-index: 9999;">
-    <div class="ice-panel modal-content" style="border-color: rgba(255, 82, 82, 0.6); box-shadow: 0 0 35px rgba(255, 82, 82, 0.45);">
+    <div class="ice-panel modal-content"
+      style="border-color: rgba(255, 82, 82, 0.6); box-shadow: 0 0 35px rgba(255, 82, 82, 0.45);">
       <div style="font-size: 2.8rem; margin-bottom: 8px;">🔒❄️</div>
       <h2 class="ice-title" style="color: #ff8a80; text-shadow: 0 0 10px rgba(255, 82, 82, 0.8); margin-bottom: 8px;">
         禁止多開瀏覽器
       </h2>
-      <p id="adminDeviceLockMessage" class="ice-subtitle" style="color: #ffebee; line-height: 1.6; margin-bottom: 18px; font-size: 0.95rem;">
+      <p id="adminDeviceLockMessage" class="ice-subtitle"
+        style="color: #ffebee; line-height: 1.6; margin-bottom: 18px; font-size: 0.95rem;">
         ⚠️ 偵測到本設備已有其他瀏覽器分頁正在連線中！<br>
         為維持系統連線一致性，同一台設備禁止開啟多個控制分頁。
       </p>
@@ -34,32 +38,21 @@
       <div style="font-size: 2.2rem; margin-bottom: 8px;">🛡️</div>
       <h2 class="ice-title" style="margin-bottom: 6px;">關主管理登入</h2>
       <p class="ice-subtitle" style="margin-bottom: 20px;">請輸入認證密碼以管理此房間</p>
-      
+
       <div style="margin-bottom: 14px; text-align: left;">
         <label style="font-size: 0.85rem; color: var(--ice-crystal); display: block; margin-bottom: 6px;">
           管理員帳號
         </label>
-        <input 
-          type="text" 
-          id="adminAccountInput" 
-          class="ice-input" 
-          value="admin" 
-          readonly 
-          style="opacity: 0.8; cursor: not-allowed;"
-        >
+        <input type="text" id="adminAccountInput" class="ice-input" value="admin" readonly
+          style="opacity: 0.8; cursor: not-allowed;">
       </div>
 
       <div style="margin-bottom: 22px; text-align: left;">
         <label style="font-size: 0.85rem; color: var(--ice-crystal); display: block; margin-bottom: 6px;">
           關主通關密碼
         </label>
-        <input 
-          type="password" 
-          id="adminPasswordInput" 
-          class="ice-input" 
-          placeholder="請輸入密碼 (預設: 13572468)"
-          autocomplete="current-password"
-        >
+        <input type="password" id="adminPasswordInput" class="ice-input" placeholder="請輸入密碼"
+          autocomplete="current-password">
         <div id="loginErrorMsg" style="color: #ff5252; font-size: 0.85rem; margin-top: 6px; display: none;">
           ⚠️ 密碼輸入錯誤，請重新確認！
         </div>
@@ -80,15 +73,6 @@
           <span class="ice-badge" id="adminGroupBadge">第 0 組</span>
           <span class="ice-title" style="font-size: 1.25rem;">關主控制台</span>
         </div>
-        <div style="font-size: 0.82rem; color: var(--ice-crystal);">
-          闖關者連結：<span id="userUrlPreview" style="color: var(--cyan-neon); font-family: monospace;"></span>
-        </div>
-      </div>
-
-      <div style="display: flex; align-items: center; gap: 10px;">
-        <button id="copyUrlBtn" class="ice-btn ice-btn-reset" style="padding: 8px 14px; font-size: 0.85rem;">
-          📋 複製連結
-        </button>
       </div>
     </header>
 
@@ -150,6 +134,11 @@
           ❄️ 尚未有闖關者搶答成功，等待開通中...
         </div>
       </div>
+
+      <!-- 榜單下方直覺重置按鈕 (有人員出現時顯眼呈現) -->
+      <button id="boardResetBtn" class="btn-reset-round highlight" style="margin-top: 16px; display: none;">
+        <span>🔄 本輪結束，重置並進行下一輪解說</span>
+      </button>
     </section>
 
     <!-- 在線參賽者資訊 -->
@@ -166,4 +155,5 @@
   <script src="/socket.io/socket.io.js"></script>
   <script src="/js/admin.js"></script>
 </body>
+
 </html>

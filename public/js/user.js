@@ -152,6 +152,14 @@
     roomStatus = 'LOCKED';
     hasWonThisRound = false;
 
+    // 清除結冰冷凍狀態
+    if (freezeTimer) {
+      clearInterval(freezeTimer);
+      freezeTimer = null;
+    }
+    isFrozen = false;
+    buzzerBtn.classList.remove('btn-frozen');
+
     // 恢復旋轉外環，關閉閃爍外環
     outerSpinRing.style.display = 'block';
     outerGlowRing.style.display = 'block';
@@ -199,10 +207,70 @@
     }
   });
 
+  // 結冰冷凍懲罰計時控制
+  let isFrozen = false;
+  let freezeTimer = null;
+  let freezeEndTimestamp = 0;
+
+  function triggerFreezeLockout(durationMs = 1500) {
+    if (hasWonThisRound) return;
+
+    isFrozen = true;
+    freezeEndTimestamp = Date.now() + durationMs;
+
+    buzzerBtn.classList.remove('shake-fail');
+    void buzzerBtn.offsetWidth;
+    buzzerBtn.classList.add('shake-fail', 'btn-frozen');
+
+    btnIcon.innerText = '🧊';
+    btnText.innerText = '結冰冷凍';
+    btnSub.innerText = `${(durationMs / 1000).toFixed(1)}s`;
+
+    showToast('⚠️ 偷跑違規！按鈕結冰冷凍 1.5 秒，暫時無法搶答！', 'toast-frozen');
+
+    if ('vibrate' in navigator) {
+      try {
+        navigator.vibrate([120, 60, 120]);
+      } catch (e) {}
+    }
+
+    if (freezeTimer) {
+      clearInterval(freezeTimer);
+    }
+
+    freezeTimer = setInterval(() => {
+      const remainingMs = freezeEndTimestamp - Date.now();
+      if (remainingMs <= 0) {
+        clearInterval(freezeTimer);
+        freezeTimer = null;
+        isFrozen = false;
+        buzzerBtn.classList.remove('btn-frozen');
+
+        if (!hasWonThisRound) {
+          btnIcon.innerText = '❄️';
+          btnText.innerText = '搶答';
+          btnSub.innerText = 'PRESS';
+
+          if (roomStatus === 'OPEN') {
+            showToast('⚡ 解凍完畢！通道開放中，請立刻搶答！', 'toast-ready');
+          } else if (roomStatus === 'FINISHED') {
+            showToast('⌛ 本回合已結束', 'toast-normal');
+          } else {
+            showToast('❄️ 關主解說中，請聽從指示準備搶答', 'toast-normal');
+          }
+        }
+      } else {
+        btnSub.innerText = `${(remainingMs / 1000).toFixed(1)}s`;
+      }
+    }, 100);
+  }
+
   // 偷跑或錯誤提示
   socket.on('buzz_error', (data) => {
-    if (data.reason === 'LOCKED') {
-      triggerEarlyBuzzEffect();
+    if (data.reason === 'EARLY_BUZZ_FROZEN' || data.reason === 'LOCKED') {
+      triggerFreezeLockout(data.durationMs || 1500);
+    } else if (data.reason === 'FROZEN') {
+      triggerFreezeLockout(data.remainingMs || 1000);
     } else {
       showToast(data.message || '點擊無效', 'toast-warn');
     }
@@ -221,31 +289,23 @@
       return;
     }
 
-    // 偷跑判斷 (關主尚未開通)
+    // 若正處於結冰冷凍懲罰中，連點完全無效，給予冰霜抖動警示
+    if (isFrozen) {
+      buzzerBtn.classList.remove('shake-fail');
+      void buzzerBtn.offsetWidth;
+      buzzerBtn.classList.add('shake-fail');
+      return;
+    }
+
+    // 偷跑判斷 (關主尚未開通 -> 立即觸發 1.5 秒結冰冷凍，外環依然維持酷炫旋轉)
     if (roomStatus !== 'OPEN') {
-      triggerEarlyBuzzEffect();
-      // 向後端發送 buzz 事件，由伺服器再次仲裁校驗
+      triggerFreezeLockout(1500);
       socket.emit('buzz', { timestamp: Date.now() });
       return;
     }
 
     // 正常搶答中，發送搶答信號
     socket.emit('buzz', { timestamp: Date.now() });
-  }
-
-  // 偷跑時的特效：外環繼續維持很酷的旋繞動畫，給予震動反饋提示
-  function triggerEarlyBuzzEffect() {
-    buzzerBtn.classList.remove('shake-fail');
-    void buzzerBtn.offsetWidth; // 強制重繪以重啟動畫
-    buzzerBtn.classList.add('shake-fail');
-
-    showToast('⚠️ 關主尚未開通！偷跑無效，外環繼續旋轉！', 'toast-warn');
-
-    if ('vibrate' in navigator) {
-      try {
-        navigator.vibrate(100);
-      } catch (e) {}
-    }
   }
 
   function updateStatusVisuals(status) {

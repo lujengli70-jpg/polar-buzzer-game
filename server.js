@@ -54,11 +54,11 @@ app.get('/', (req, res) => {
   let roomLinks = '';
   for (let i = 0; i < TOTAL_ROOMS; i++) {
     roomLinks += `
-      <div style="background: rgba(13, 27, 54, 0.7); border: 1px solid rgba(0, 240, 255, 0.3); border-radius: 12px; padding: 16px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
-        <span style="font-weight: 700; font-size: 1.1rem; color: #00f0ff;">第 ${i} 組</span>
-        <div>
-          <a href="/${i}/user" target="_blank" style="display: inline-block; padding: 8px 16px; background: #0088cc; color: white; text-decoration: none; border-radius: 8px; margin-right: 8px; font-weight: 600;">📱 手機搶答端</a>
-          <a href="/${i}/admin" target="_blank" style="display: inline-block; padding: 8px 16px; background: #37474f; color: white; text-decoration: none; border-radius: 8px; font-weight: 600;">🛡️ 關主控制台</a>
+      <div style="background: rgba(13, 27, 54, 0.7); border: 1px solid rgba(0, 240, 255, 0.3); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <span style="font-weight: 700; font-size: 1.15rem; color: #00f0ff;">第 ${i} 組</span>
+        <div style="display: flex; gap: 8px;">
+          <a href="/${i}/user" target="_blank" style="display: inline-block; padding: 9px 16px; background: linear-gradient(135deg, #0088cc 0%, #00f0ff 100%); color: #031525; text-decoration: none; border-radius: 8px; font-weight: 700; font-size: 0.95rem;">📱 手機搶答端</a>
+          <a href="/${i}/admin" target="_blank" style="display: inline-block; padding: 9px 16px; background: #37474f; color: white; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 0.95rem; border: 1px solid rgba(255,255,255,0.2);">🛡️ 關主控制台</a>
         </div>
       </div>
     `;
@@ -69,18 +69,21 @@ app.get('/', (req, res) => {
     <html lang="zh-TW">
     <head>
       <meta charset="UTF-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>極地爭霸搶答系統 - 組別大廳</title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+      <title>❄️ 成語急轉彎 ❄️</title>
       <link rel="stylesheet" href="/css/common.css">
     </head>
-    <body style="padding: 24px; max-width: 650px; margin: 0 auto;">
+    <body style="padding: 24px 16px 80px 16px; max-width: 650px; margin: 0 auto; overflow-y: auto;">
       <div class="snowfall"></div>
-      <div class="ice-panel" style="padding: 24px; margin-bottom: 20px; text-align: center;">
-        <h1 class="ice-title" style="margin-bottom: 8px;">❄️ 極地爭霸 多組搶答系統 ❄️</h1>
+      <div class="ice-panel" style="padding: 22px; margin-bottom: 20px; text-align: center;">
+        <h1 class="ice-title" style="margin-bottom: 8px;">❄️ 成語急轉彎 ❄️</h1>
         <p class="ice-subtitle">共支援 8 組團隊 (0 ~ 7) 同時在線獨立闖關</p>
       </div>
-      <div class="ice-panel" style="padding: 20px;">
-        <h3 style="margin-bottom: 16px; color: var(--ice-white);">請選擇進入的組別：</h3>
+      <div class="ice-panel" style="padding: 20px 18px;">
+        <h3 style="margin-bottom: 16px; color: var(--ice-white); display: flex; align-items: center; justify-content: space-between;">
+          <span>🎯 請選擇進入的組別：</span>
+          <span style="font-size: 0.85rem; color: var(--cyan-neon);">共 8 組</span>
+        </h3>
         ${roomLinks}
       </div>
     </body>
@@ -258,6 +261,13 @@ io.on('connection', (socket) => {
     room.winners = [];
     room.openedAt = null;
 
+    // 清空所有使用者的結冰冷凍懲罰時間
+    if (room.users) {
+      Object.values(room.users).forEach(u => {
+        delete u.frozenUntil;
+      });
+    }
+
     io.to(`room_${groupId}`).emit('buzzer_reset', {
       status: 'LOCKED'
     });
@@ -270,11 +280,30 @@ io.on('connection', (socket) => {
     const room = rooms[groupId];
     if (!room) return;
 
-    // 偷跑判斷 (未開通時按下)
-    if (room.status !== 'OPEN') {
+    const user = room.users[socket.id];
+    const now = Date.now();
+
+    // 1. 檢查是否處於結冰冷凍懲罰中 (連點懲罰防範)
+    if (user && user.frozenUntil && now < user.frozenUntil) {
+      const remainingMs = user.frozenUntil - now;
       socket.emit('buzz_error', {
-        reason: 'LOCKED',
-        message: '關主尚未允許開通，搶答無效！'
+        reason: 'FROZEN',
+        remainingMs: remainingMs,
+        message: `⚠️ 結冰冷凍中（剩餘 ${(remainingMs / 1000).toFixed(1)} 秒），搶答無效！`
+      });
+      return;
+    }
+
+    // 2. 偷跑判斷 (未開通時按下 -> 懲罰結冰冷凍 1.5 秒，外環維持旋轉)
+    if (room.status !== 'OPEN') {
+      const penaltyMs = 1500;
+      if (user) {
+        user.frozenUntil = now + penaltyMs;
+      }
+      socket.emit('buzz_error', {
+        reason: 'EARLY_BUZZ_FROZEN',
+        durationMs: penaltyMs,
+        message: '⚠️ 偷跑違規！按鈕結冰冷凍 1.5 秒，暫時無法搶答！'
       });
       return;
     }
@@ -293,7 +322,6 @@ io.on('connection', (socket) => {
     }
 
     // 記錄勝出者 (後端時間戳精準毫秒裁定)
-    const now = Date.now();
     const rank = room.winners.length + 1;
     const deltaMs = room.openedAt ? (now - room.openedAt) : 0;
 
@@ -355,7 +383,7 @@ io.on('connection', (socket) => {
 // 啟動伺服器
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`=================================================`);
-  console.log(`❄️  極地爭霸 多組即時搶答系統已啟動`);
+  console.log(`❄️  成語急轉彎 多組即時搶答系統已啟動`);
   console.log(`🌐 本地存取網址: http://localhost:${PORT}`);
   console.log(`📡 預設支援 8 組房間: 0 ~ 7`);
   console.log(`🛡️ 關主預設密碼: ${ADMIN_PASSWORD}`);

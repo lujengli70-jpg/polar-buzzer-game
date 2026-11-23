@@ -48,8 +48,6 @@
 
   const adminMainPanel = document.getElementById('adminMainPanel');
   const adminGroupBadge = document.getElementById('adminGroupBadge');
-  const userUrlPreview = document.getElementById('userUrlPreview');
-  const copyUrlBtn = document.getElementById('copyUrlBtn');
 
   const adminStateBanner = document.getElementById('adminStateBanner');
   const adminStatusDot = document.getElementById('adminStatusDot');
@@ -59,6 +57,7 @@
   const maxWinnersSelect = document.getElementById('maxWinnersSelect');
   const openBuzzerBtn = document.getElementById('openBuzzerBtn');
   const resetRoundBtn = document.getElementById('resetRoundBtn');
+  const boardResetBtn = document.getElementById('boardResetBtn');
 
   const winnersCountBadge = document.getElementById('winnersCountBadge');
   const winnerList = document.getElementById('winnerList');
@@ -69,20 +68,6 @@
 
   // 初始化組別資訊
   adminGroupBadge.innerText = `第 ${groupId} 組`;
-  const contestantUrl = `${window.location.origin}/${groupId}/user`;
-  userUrlPreview.innerText = contestantUrl;
-
-  copyUrlBtn.addEventListener('click', () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(contestantUrl).then(() => {
-        const orig = copyUrlBtn.innerText;
-        copyUrlBtn.innerText = '✅ 已複製！';
-        setTimeout(() => copyUrlBtn.innerText = orig, 1500);
-      });
-    } else {
-      prompt('請手動複製連結：', contestantUrl);
-    }
-  });
 
   // 1. 關主登入邏輯
   let savedPassword = sessionStorage.getItem(`admin_pwd_${groupId}`) || '';
@@ -138,6 +123,8 @@
     showAdminDeviceLock(data.message);
   });
 
+  let currentRoomStatus = 'LOCKED';
+
   // 2. 核心操作事件
   // 設定獲勝人數
   maxWinnersSelect.addEventListener('change', () => {
@@ -145,8 +132,12 @@
     socket.emit('admin_set_max_winners', { maxWinners: val });
   });
 
-  // 允許開通 (請搶答)
+  // 允許開通 (請搶答) 或在名額滿時直接點擊重置
   openBuzzerBtn.addEventListener('click', () => {
+    if (currentRoomStatus === 'FINISHED') {
+      socket.emit('admin_reset');
+      return;
+    }
     socket.emit('admin_open');
   });
 
@@ -154,6 +145,12 @@
   resetRoundBtn.addEventListener('click', () => {
     socket.emit('admin_reset');
   });
+
+  if (boardResetBtn) {
+    boardResetBtn.addEventListener('click', () => {
+      socket.emit('admin_reset');
+    });
+  }
 
   // 3. 監聽後端廣播
   socket.on('room_state', (data) => {
@@ -165,6 +162,8 @@
     winnerList.innerHTML = '';
     emptyWinnerHint.style.display = 'block';
     emptyWinnerHint.innerText = '⚡ 搶答通道已開通！等待闖關者按下...';
+    if (boardResetBtn) boardResetBtn.style.display = 'none';
+    resetRoundBtn.classList.remove('highlight');
     updateWinnersBadge(0, parseInt(maxWinnersSelect.value, 10));
   });
 
@@ -185,6 +184,8 @@
     winnerList.innerHTML = '';
     emptyWinnerHint.style.display = 'block';
     emptyWinnerHint.innerText = '❄️ 尚未有闖關者搶答成功，等待開通中...';
+    if (boardResetBtn) boardResetBtn.style.display = 'none';
+    resetRoundBtn.classList.remove('highlight');
     updateWinnersBadge(0, parseInt(maxWinnersSelect.value, 10));
   });
 
@@ -206,6 +207,7 @@
   }
 
   function updateStateDisplay(status) {
+    currentRoomStatus = status;
     adminStateBanner.className = 'state-banner ' + status.toLowerCase();
     adminStatusDot.className = 'status-indicator ' + status.toLowerCase();
 
@@ -213,17 +215,25 @@
       adminStatusText.innerText = '當前狀態：[解說待命 ❄️]';
       adminSubStatusText.innerText = '闖關者偷跑無效，外環旋轉中';
       openBuzzerBtn.disabled = false;
+      openBuzzerBtn.classList.remove('btn-reset-mode');
       openBuzzerBtn.innerHTML = '<span>⚡ 允許開通 (請搶答)</span>';
+      resetRoundBtn.classList.remove('highlight');
+      if (boardResetBtn) boardResetBtn.style.display = 'none';
     } else if (status === 'OPEN') {
       adminStatusText.innerText = '當前狀態：[搶答進行中 ⚡]';
       adminSubStatusText.innerText = '正在接收各闖關者手機按下信號...';
       openBuzzerBtn.disabled = true;
+      openBuzzerBtn.classList.remove('btn-reset-mode');
       openBuzzerBtn.innerHTML = '<span>📡 通道開放中，接收中...</span>';
     } else if (status === 'FINISHED') {
       adminStatusText.innerText = '當前狀態：[搶答額滿 / 公佈結果 🏆]';
-      adminSubStatusText.innerText = '名額已達上限，可點擊下方「重置恢復」進入下一輪';
-      openBuzzerBtn.disabled = true;
-      openBuzzerBtn.innerHTML = '<span>🏆 本回合已公佈結果</span>';
+      adminSubStatusText.innerText = '名額已達上限，可點擊「重置恢復」進入下一輪';
+      // 當額滿時，大按鈕直接變身為鮮明的重置按鈕，點擊即重置！
+      openBuzzerBtn.disabled = false;
+      openBuzzerBtn.classList.add('btn-reset-mode');
+      openBuzzerBtn.innerHTML = '<span>🔄 本輪結束，點此「重置下一輪」</span>';
+      resetRoundBtn.classList.add('highlight');
+      if (boardResetBtn) boardResetBtn.style.display = 'flex';
     }
   }
 
@@ -235,11 +245,18 @@
     if (list.length === 0) {
       winnerList.innerHTML = '';
       emptyWinnerHint.style.display = 'block';
+      if (boardResetBtn && currentRoomStatus !== 'FINISHED') {
+        boardResetBtn.style.display = 'none';
+      }
       return;
     }
 
     emptyWinnerHint.style.display = 'none';
     winnerList.innerHTML = '';
+
+    // 只要有獲勝者出現，榜單下方與上方重置按鈕立即醒目亮起
+    if (boardResetBtn) boardResetBtn.style.display = 'flex';
+    resetRoundBtn.classList.add('highlight');
 
     list.forEach((w) => {
       const item = document.createElement('div');
