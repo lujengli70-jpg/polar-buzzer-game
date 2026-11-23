@@ -244,6 +244,14 @@ io.on('connection', (socket) => {
     room.winners = [];
     room.openedAt = Date.now();
 
+    // 清空未被冷凍者的狂點計數
+    if (room.users) {
+      Object.values(room.users).forEach(u => {
+        u.spamCount = 0;
+        u.lastTapTime = 0;
+      });
+    }
+
     io.to(`room_${groupId}`).emit('buzzer_opened', {
       status: 'OPEN',
       openedAt: room.openedAt
@@ -261,10 +269,12 @@ io.on('connection', (socket) => {
     room.winners = [];
     room.openedAt = null;
 
-    // 清空所有使用者的結冰冷凍懲罰時間
+    // 清空所有使用者的結冰冷凍懲罰時間與狂點計數
     if (room.users) {
       Object.values(room.users).forEach(u => {
         delete u.frozenUntil;
+        u.spamCount = 0;
+        u.lastTapTime = 0;
       });
     }
 
@@ -294,18 +304,47 @@ io.on('connection', (socket) => {
       return;
     }
 
-    // 2. 偷跑判斷 (未開通時按下 -> 懲罰結冰冷凍 1.5 秒，外環維持旋轉)
+    // 2. 偷跑判斷 (未開通時按下)
     if (room.status !== 'OPEN') {
-      const penaltyMs = 1500;
-      if (user) {
-        user.frozenUntil = now + penaltyMs;
+      if (!user) return;
+
+      const SPAM_INTERVAL_MS = 250;     // 每下間隔需在 250ms 內
+      const REQUIRED_SPAM_COUNT = 3;    // 連續狂點 3 下才觸發冰凍
+
+      if (user.lastTapTime && (now - user.lastTapTime <= SPAM_INTERVAL_MS)) {
+        user.spamCount = (user.spamCount || 1) + 1;
+      } else {
+        user.spamCount = 1;
       }
-      socket.emit('buzz_error', {
-        reason: 'EARLY_BUZZ_FROZEN',
-        durationMs: penaltyMs,
-        message: '⚠️ 偷跑違規！按鈕結冰冷凍 1.5 秒，暫時無法搶答！'
-      });
-      return;
+      user.lastTapTime = now;
+
+      // 檢查是否達到連續狂點 3 下
+      if (user.spamCount >= REQUIRED_SPAM_COUNT) {
+        const penaltyMs = 2000;
+        user.frozenUntil = now + penaltyMs;
+        user.spamCount = 0; // 重置狂點計數
+        user.lastTapTime = 0;
+        socket.emit('buzz_error', {
+          reason: 'EARLY_BUZZ_FROZEN',
+          durationMs: penaltyMs,
+          message: '⚠️ 偵測到連續狂點！按鈕結冰冷凍 2 秒！'
+        });
+        return;
+      } else {
+        // 未達連續 3 下 (點一下或間隔過長)：不冰凍！維持正常偷跑提示，外環維持旋轉
+        socket.emit('buzz_error', {
+          reason: 'LOCKED',
+          spamCount: user.spamCount,
+          message: '⚠️ 關主尚未允許開通，搶答無效！'
+        });
+        return;
+      }
+    }
+
+    // 3. 正常開通後的搶答：清空偷跑計數
+    if (user) {
+      user.spamCount = 0;
+      user.lastTapTime = 0;
     }
 
     // 檢查是否已在錄取榜單中

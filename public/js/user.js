@@ -2,7 +2,7 @@
 // 使用者手機端邏輯 (User Buzzer Frontend Logic)
 // ==========================================================
 
-(function() {
+(function () {
   // 解析 URL 取得組別編號 (例如 /0/user -> groupId = 0)
   const pathSegments = window.location.pathname.split('/').filter(Boolean);
   let groupId = '0';
@@ -143,14 +143,20 @@
   socket.on('buzzer_opened', (data) => {
     roomStatus = 'OPEN';
     hasWonThisRound = false;
+    clientSpamCount = 0;
+    clientTapTime = 0;
     updateStatusVisuals('OPEN');
-    showToast('⚡ 關主已開通！請立刻搶答！', 'toast-ready');
+    if (!isFrozen) {
+      showToast('⚡ 關主已開通！請立刻搶答！', 'toast-ready');
+    }
   });
 
   // 關主重置回合
   socket.on('buzzer_reset', () => {
     roomStatus = 'LOCKED';
     hasWonThisRound = false;
+    clientSpamCount = 0;
+    clientTapTime = 0;
 
     // 清除結冰冷凍狀態
     if (freezeTimer) {
@@ -194,7 +200,7 @@
     if ('vibrate' in navigator) {
       try {
         navigator.vibrate([200, 100, 300]);
-      } catch (e) {}
+      } catch (e) { }
     }
   });
 
@@ -212,7 +218,13 @@
   let freezeTimer = null;
   let freezeEndTimestamp = 0;
 
-  function triggerFreezeLockout(durationMs = 1500) {
+  // 狂點連續計數 (未開放期間每下間隔在 250ms 內，連續 3 下才觸發冰凍)
+  let clientTapTime = 0;
+  let clientSpamCount = 0;
+  const SPAM_INTERVAL_MS = 250;
+  const REQUIRED_SPAM_COUNT = 3;
+
+  function triggerFreezeLockout(durationMs = 2000) {
     if (hasWonThisRound) return;
 
     isFrozen = true;
@@ -226,12 +238,12 @@
     btnText.innerText = '結冰冷凍';
     btnSub.innerText = `${(durationMs / 1000).toFixed(1)}s`;
 
-    showToast('⚠️ 偷跑違規！按鈕結冰冷凍 1.5 秒，暫時無法搶答！', 'toast-frozen');
+    showToast('⚠️ 偵測到連續狂點！按鈕結冰冷凍 2 秒！', 'toast-frozen');
 
     if ('vibrate' in navigator) {
       try {
         navigator.vibrate([120, 60, 120]);
-      } catch (e) {}
+      } catch (e) { }
     }
 
     if (freezeTimer) {
@@ -265,12 +277,29 @@
     }, 100);
   }
 
+  // 偷跑抖動反饋 (未達連續狂點3下時，外環維持旋轉，不結冰)
+  function triggerEarlyBuzzShake() {
+    buzzerBtn.classList.remove('shake-fail');
+    void buzzerBtn.offsetWidth;
+    buzzerBtn.classList.add('shake-fail');
+
+    showToast('⚠️ 關主解說中，尚未開放搶答！', 'toast-warn');
+
+    if ('vibrate' in navigator) {
+      try {
+        navigator.vibrate(80);
+      } catch (e) { }
+    }
+  }
+
   // 偷跑或錯誤提示
   socket.on('buzz_error', (data) => {
-    if (data.reason === 'EARLY_BUZZ_FROZEN' || data.reason === 'LOCKED') {
+    if (data.reason === 'EARLY_BUZZ_FROZEN') {
       triggerFreezeLockout(data.durationMs || 1500);
     } else if (data.reason === 'FROZEN') {
       triggerFreezeLockout(data.remainingMs || 1000);
+    } else if (data.reason === 'LOCKED') {
+      triggerEarlyBuzzShake();
     } else {
       showToast(data.message || '點擊無效', 'toast-warn');
     }
@@ -297,15 +326,36 @@
       return;
     }
 
-    // 偷跑判斷 (關主尚未開通 -> 立即觸發 1.5 秒結冰冷凍，外環依然維持酷炫旋轉)
+    const now = Date.now();
+
+    // 偷跑判斷 (關主尚未開通)
     if (roomStatus !== 'OPEN') {
-      triggerFreezeLockout(1500);
-      socket.emit('buzz', { timestamp: Date.now() });
+      // 狂點判定：每次間隔在 250ms 內累加，滿 3 次才觸發冰凍
+      if (clientTapTime && (now - clientTapTime <= SPAM_INTERVAL_MS)) {
+        clientSpamCount++;
+      } else {
+        clientSpamCount = 1;
+      }
+      clientTapTime = now;
+
+      if (clientSpamCount >= REQUIRED_SPAM_COUNT) {
+        // 連續狂點 3 下 (間隔均 <= 250ms) -> 觸發 2 秒結冰冷凍！
+        clientSpamCount = 0;
+        clientTapTime = 0;
+        triggerFreezeLockout(2000);
+        socket.emit('buzz', { timestamp: now });
+      } else {
+        // 點 1 下或點 2 下 (未達 3 下) -> 不冰凍！維持酷炫旋轉與微震動提示
+        triggerEarlyBuzzShake();
+        socket.emit('buzz', { timestamp: now });
+      }
       return;
     }
 
     // 正常搶答中，發送搶答信號
-    socket.emit('buzz', { timestamp: Date.now() });
+    clientSpamCount = 0;
+    clientTapTime = 0;
+    socket.emit('buzz', { timestamp: now });
   }
 
   function updateStatusVisuals(status) {
