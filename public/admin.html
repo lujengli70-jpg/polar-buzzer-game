@@ -68,10 +68,23 @@
   <div class="admin-container" id="adminMainPanel" style="display: none;">
     <!-- 頂部資訊卡 -->
     <header class="ice-panel admin-header">
-      <div class="header-title-group">
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <span class="ice-badge" id="adminGroupBadge">第 0 組</span>
-          <span class="ice-title" style="font-size: 1.25rem;">關主控制台</span>
+      <div class="header-title-group" style="width: 100%;">
+        <div
+          style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; width: 100%;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span class="ice-badge" id="adminGroupBadge">第 0 組</span>
+            <span class="ice-title" style="font-size: 1.25rem;">關主控制台</span>
+          </div>
+
+          <!-- 關主自訂組別名稱 (最多 10 字元) -->
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <input type="text" id="groupNameInput" class="ice-input" maxlength="10" placeholder="自訂組名 (10字內)"
+              style="padding: 6px 10px; font-size: 0.9rem; width: 155px; height: 36px;">
+            <button id="saveGroupNameBtn" class="ice-btn ice-btn-primary"
+              style="padding: 6px 12px; font-size: 0.85rem; height: 36px; white-space: nowrap;">
+              💾 儲存
+            </button>
+          </div>
         </div>
       </div>
     </header>
@@ -108,14 +121,9 @@
 
       <!-- 操作按鈕組 -->
       <div class="action-buttons-grid">
-        <!-- 允許開通大按鈕 -->
+        <!-- 允許開通大按鈕 (額滿時轉為 1.25 倍高的重置下一輪大按鈕) -->
         <button id="openBuzzerBtn" class="btn-open-buzzer">
           <span>⚡ 允許開通 (請搶答)</span>
-        </button>
-
-        <!-- 重置按鈕 -->
-        <button id="resetRoundBtn" class="btn-reset-round">
-          <span>🔄 重置恢復 (下一輪解說)</span>
         </button>
       </div>
     </section>
@@ -134,11 +142,6 @@
           ❄️ 尚未有闖關者搶答成功，等待開通中...
         </div>
       </div>
-
-      <!-- 榜單下方直覺重置按鈕 (有人員出現時顯眼呈現) -->
-      <button id="boardResetBtn" class="btn-reset-round highlight" style="margin-top: 16px; display: none;">
-        <span>🔄 本輪結束，重置並進行下一輪解說</span>
-      </button>
     </section>
 
     <!-- 在線參賽者資訊 -->

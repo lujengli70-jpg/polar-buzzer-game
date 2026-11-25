@@ -124,12 +124,15 @@
   transform: none;
 }
 
-/* 關主大按鈕在回合結束時轉為醒目的重置模式 */
+/* 關主大按鈕在回合結束時轉為醒目的重置模式 (高度調整為目前的 1.25 倍高) */
 .btn-open-buzzer.btn-reset-mode {
+  min-height: 95px !important;
+  padding: 28px 18px !important;
+  font-size: 1.55rem !important;
   background: linear-gradient(135deg, #ff6d00 0%, #ffab00 100%) !important;
   border-color: #ffd180 !important;
   color: #1a0c00 !important;
-  box-shadow: 0 8px 25px rgba(255, 109, 0, 0.55) !important;
+  box-shadow: 0 10px 30px rgba(255, 109, 0, 0.6) !important;
   cursor: pointer !important;
   animation: pulseReset 1.5s infinite alternate;
 }

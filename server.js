@@ -25,6 +25,7 @@ const rooms = {};
 for (let i = 0; i < TOTAL_ROOMS; i++) {
   rooms[String(i)] = {
     groupId: String(i),
+    groupName: `第 ${i} 組`, // 預設組別名稱 (關主可自訂)
     status: 'LOCKED', // 'LOCKED' | 'OPEN' | 'FINISHED'
     maxWinners: 1,    // 預設最低 1 位
     winners: [],      // [{ id, name, buzzTime, deltaMs, rank }]
@@ -38,6 +39,7 @@ function getRoomState(groupId) {
   if (!room) return null;
   return {
     groupId: room.groupId,
+    groupName: room.groupName || `第 ${room.groupId} 組`,
     status: room.status,
     maxWinners: room.maxWinners,
     winners: room.winners,
@@ -53,9 +55,10 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.get('/', (req, res) => {
   let roomLinks = '';
   for (let i = 0; i < TOTAL_ROOMS; i++) {
+    const currentGroupName = (rooms[String(i)] && rooms[String(i)].groupName) ? rooms[String(i)].groupName : `第 ${i} 組`;
     roomLinks += `
       <div style="background: rgba(13, 27, 54, 0.7); border: 1px solid rgba(0, 240, 255, 0.3); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-        <span style="font-weight: 700; font-size: 1.15rem; color: #00f0ff;">第 ${i} 組</span>
+        <span style="font-weight: 700; font-size: 1.15rem; color: #00f0ff;">${currentGroupName}</span>
         <div style="display: flex; gap: 8px;">
           <a href="/${i}/user" target="_blank" style="display: inline-block; padding: 9px 16px; background: linear-gradient(135deg, #0088cc 0%, #00f0ff 100%); color: #031525; text-decoration: none; border-radius: 8px; font-weight: 700; font-size: 0.95rem;">📱 手機搶答端</a>
           <a href="/${i}/admin" target="_blank" style="display: inline-block; padding: 9px 16px; background: #37474f; color: white; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 0.95rem; border: 1px solid rgba(255,255,255,0.2);">🛡️ 關主控制台</a>
@@ -81,7 +84,7 @@ app.get('/', (req, res) => {
       </div>
       <div class="ice-panel" style="padding: 20px 18px;">
         <h3 style="margin-bottom: 16px; color: var(--ice-white); display: flex; align-items: center; justify-content: space-between;">
-          <span>🎯 請選擇進入的組別：</span>
+          <span>🎯 請選擇進入的闖關遊戲：</span>
           <span style="font-size: 0.85rem; color: var(--cyan-neon);">共 8 組</span>
         </h3>
         ${roomLinks}
@@ -231,6 +234,29 @@ io.on('connection', (socket) => {
     room.maxWinners = count;
 
     io.to(`room_${groupId}`).emit('room_state', getRoomState(groupId));
+  });
+
+  // 關主自訂組別名稱 (字數限制 10 字元以內)
+  socket.on('admin_set_group_name', (data, callback) => {
+    if (!socket.data || socket.data.role !== 'admin') return;
+    const { groupId } = socket.data;
+    const room = rooms[groupId];
+    if (!room) return;
+
+    let newName = (data.groupName || '').trim().substring(0, 10);
+    if (!newName) {
+      newName = `第 ${groupId} 組`;
+    }
+    room.groupName = newName;
+
+    io.to(`room_${groupId}`).emit('group_name_updated', {
+      groupId: groupId,
+      groupName: room.groupName
+    });
+
+    if (typeof callback === 'function') {
+      callback({ success: true, groupName: room.groupName });
+    }
   });
 
   // 關主點擊「允許開通」 (請搶答)

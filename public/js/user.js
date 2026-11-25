@@ -136,7 +136,17 @@
   // 接收房間完整狀態 (初次加入或重整時)
   socket.on('room_state', (data) => {
     roomStatus = data.status;
+    if (data.groupName) {
+      groupBadge.innerText = data.groupName;
+    }
     updateUIState(data);
+  });
+
+  // 監聽關主自訂組別名稱即時變更
+  socket.on('group_name_updated', (data) => {
+    if (data.groupName) {
+      groupBadge.innerText = data.groupName;
+    }
   });
 
   // 關主開通搶答
