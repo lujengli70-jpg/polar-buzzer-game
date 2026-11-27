@@ -86,12 +86,17 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 // 根目錄導引頁面 (方便查看所有 8 組入口)
 app.get('/', (req, res) => {
+  // 禁止瀏覽器快取首頁 HTML，確保每次連線都能獲取伺服器最新隊名
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+
   let roomLinks = '';
   for (let i = 0; i < TOTAL_ROOMS; i++) {
     const currentGroupName = (rooms[String(i)] && rooms[String(i)].groupName) ? rooms[String(i)].groupName : `第 ${i} 組`;
     roomLinks += `
       <div style="background: rgba(13, 27, 54, 0.7); border: 1px solid rgba(0, 240, 255, 0.3); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-        <span style="font-weight: 700; font-size: 1.15rem; color: #00f0ff;">${currentGroupName}</span>
+        <span id="lobby-group-name-${i}" style="font-weight: 700; font-size: 1.15rem; color: #00f0ff;">${currentGroupName}</span>
         <div style="display: flex; gap: 8px;">
           <a href="/${i}/user" style="display: inline-block; padding: 9px 16px; background: linear-gradient(135deg, #0088cc 0%, #00f0ff 100%); color: #031525; text-decoration: none; border-radius: 8px; font-weight: 700; font-size: 0.95rem;">📱 手機搶答端</a>
           <a href="/${i}/admin" style="display: inline-block; padding: 9px 16px; background: #37474f; color: white; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 0.95rem; border: 1px solid rgba(255,255,255,0.2);">🛡️ 關主控制台</a>
@@ -122,6 +127,28 @@ app.get('/', (req, res) => {
         </h3>
         ${roomLinks}
       </div>
+
+      <script src="/socket.io/socket.io.js"></script>
+      <script>
+        // 1. 若使用者按「上一頁 / 返回」回到首頁 (bfcache 快取還原)，強制重整頁面以向伺服器拉取最新隊名
+        window.addEventListener('pageshow', function (event) {
+          if (event.persisted) {
+            window.location.reload();
+          }
+        });
+
+        // 2. 即時 Socket 雙向通訊：即使首頁開著不按重整，任何關主一旦儲存變更，首頁隊名秒級動態更新！
+        const socket = io();
+        socket.emit('join_lobby');
+        socket.on('group_name_updated', function (data) {
+          if (data && data.groupId !== undefined && data.groupName) {
+            const el = document.getElementById('lobby-group-name-' + data.groupId);
+            if (el) {
+              el.innerText = data.groupName;
+            }
+          }
+        });
+      </script>
     </body>
     </html>
   `);
@@ -148,6 +175,11 @@ app.get('/:groupId/admin', (req, res) => {
 // Socket.IO 即時雙向通訊
 io.on('connection', (socket) => {
 
+  // 首頁大廳加入專屬廣播頻道
+  socket.on('join_lobby', () => {
+    socket.join('lobby');
+  });
+
   // 加入組別房間
   socket.on('join_room', (data, callback) => {
     const groupId = String(data.groupId || '0');
@@ -173,8 +205,8 @@ io.on('connection', (socket) => {
             activeDevices.delete(deviceId);
           } else {
             // 不同分頁且未要求強制接管 -> 顯示提示，精確帶入該房間自訂組名，並允許點擊按鈕切換
-            const targetGroupName = (rooms[existing.groupId] && rooms[existing.groupId].groupName) 
-              ? rooms[existing.groupId].groupName 
+            const targetGroupName = (rooms[existing.groupId] && rooms[existing.groupId].groupName)
+              ? rooms[existing.groupId].groupName
               : `第 ${existing.groupId} 組`;
             const roleName = existing.role === 'admin' ? '關主控制台' : '手機搶答端';
             const lockPayload = {
@@ -289,7 +321,14 @@ io.on('connection', (socket) => {
     room.groupName = newName;
     saveGroupNamesToFile(); // 永久保存至本機 JSON 檔案，重開機不遺失
 
+    // 廣播給該房間內部成員
     io.to(`room_${groupId}`).emit('group_name_updated', {
+      groupId: groupId,
+      groupName: room.groupName
+    });
+
+    // 廣播給首頁大廳，即時同步更新大廳卡片名稱
+    io.to('lobby').emit('group_name_updated', {
       groupId: groupId,
       groupName: room.groupName
     });
