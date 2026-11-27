@@ -65,7 +65,17 @@
   let roomStatus = 'LOCKED'; // 'LOCKED' | 'OPEN' | 'FINISHED'
   let hasWonThisRound = false;
 
-  groupBadge.innerText = `第 ${groupId} 組`;
+  function updateGroupBadge(name) {
+    if (!groupBadge) return;
+    const finalName = name || `第 ${groupId} 組`;
+    groupBadge.innerText = finalName;
+    try {
+      localStorage.setItem(`group_name_${groupId}`, finalName);
+    } catch (e) { }
+  }
+
+  const initialGroupName = localStorage.getItem(`group_name_${groupId}`);
+  updateGroupBadge(initialGroupName || `第 ${groupId} 組`);
 
   // 1. 姓名處理
   function showNameModal() {
@@ -159,7 +169,7 @@
   socket.on('room_state', (data) => {
     roomStatus = data.status;
     if (data.groupName) {
-      groupBadge.innerText = data.groupName;
+      updateGroupBadge(data.groupName);
     }
     updateUIState(data);
   });
@@ -167,7 +177,7 @@
   // 監聽關主自訂組別名稱即時變更
   socket.on('group_name_updated', (data) => {
     if (data.groupName) {
-      groupBadge.innerText = data.groupName;
+      updateGroupBadge(data.groupName);
     }
   });
 
@@ -410,6 +420,9 @@
   }
 
   function updateUIState(data) {
+    if (data && data.groupName) {
+      updateGroupBadge(data.groupName);
+    }
     updateStatusVisuals(data.status);
     const myId = socket.id;
     const isWinner = data.winners && data.winners.find(w => w.id === myId);

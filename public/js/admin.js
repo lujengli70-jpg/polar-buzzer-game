@@ -72,7 +72,10 @@
   const contestantsChips = document.getElementById('contestantsChips');
 
   // 初始化組別資訊
-  if (adminGroupBadge) {
+  const cachedAdminGroupName = localStorage.getItem(`group_name_${groupId}`);
+  if (cachedAdminGroupName) {
+    updateGroupNameDisplay(cachedAdminGroupName);
+  } else if (adminGroupBadge) {
     adminGroupBadge.innerText = `第 ${groupId} 組`;
   }
 
@@ -84,6 +87,9 @@
     if (groupNameInput) {
       groupNameInput.value = (finalName === `第 ${groupId} 組`) ? '' : finalName;
     }
+    try {
+      localStorage.setItem(`group_name_${groupId}`, finalName);
+    } catch (e) { }
   }
 
   function handleSaveGroupName() {
