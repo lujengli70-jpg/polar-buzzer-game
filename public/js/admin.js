@@ -197,7 +197,7 @@
     function tick() {
       const remainingSec = Math.max(0, Math.ceil((openExpireTimestamp - Date.now()) / 1000));
       if (adminSubStatusText && currentRoomStatus === 'OPEN') {
-        adminSubStatusText.innerText = `若無人搶答，${remainingSec} 秒後自動恢復（點擊按鈕可立即取消）`;
+        adminSubStatusText.innerText = `${remainingSec} 秒後自動恢復`;
       }
       if (remainingSec <= 0) {
         stopOpenCountdown();
@@ -252,7 +252,7 @@
     updateStateDisplay('OPEN', data ? data.openedAt : null);
     winnerList.innerHTML = '';
     emptyWinnerHint.style.display = 'block';
-    emptyWinnerHint.innerText = '⚡ 搶答通道已開通！等待闖關者按下...';
+    emptyWinnerHint.innerText = '⚡ 搶答通道已開通！';
     updateWinnersBadge(0, parseInt(maxWinnersSelect.value, 10));
   });
 
