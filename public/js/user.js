@@ -32,7 +32,7 @@
   const retryDeviceConnectBtn = document.getElementById('retryDeviceConnectBtn');
 
   retryDeviceConnectBtn.addEventListener('click', () => {
-    window.location.reload();
+    sendUserJoin(true); // 強制切換接管此房間並關閉舊分頁連線
   });
 
   function showDeviceLockScreen(msg) {
@@ -113,19 +113,41 @@
   // 2. Socket.IO 連線
   const socket = io();
 
-  socket.on('connect', () => {
-    console.log('[Socket] 已連線至伺服器 ID:', socket.id);
+  function sendUserJoin(force = false) {
     socket.emit('join_room', {
       groupId: groupId,
       role: 'user',
       name: currentUserName || '闖關者',
       deviceId: deviceId,
-      tabId: tabId
+      tabId: tabId,
+      forceTakeover: force
     }, (response) => {
       if (response && response.success === false && response.reason === 'DEVICE_ALREADY_CONNECTED') {
         showDeviceLockScreen(response.message);
+      } else if (response && response.success) {
+        deviceLockModal.style.display = 'none';
+        if (response.state) {
+          updateUIState(response.state);
+        }
       }
     });
+  }
+
+  socket.on('connect', () => {
+    console.log('[Socket] 已連線至伺服器 ID:', socket.id);
+    sendUserJoin(false);
+  });
+
+  // 使用者離開頁面 (按上一頁或切換) 立即主動斷線釋放設備佔用
+  window.addEventListener('pagehide', () => {
+    if (socket && socket.connected) {
+      socket.disconnect();
+    }
+  });
+  window.addEventListener('beforeunload', () => {
+    if (socket && socket.connected) {
+      socket.disconnect();
+    }
   });
 
   // 監聽設備鎖定事件 (已被其他分頁占用)

@@ -27,7 +27,7 @@
         為維持系統連線一致性，同一台設備禁止開啟多個控制分頁。
       </p>
       <button id="retryAdminDeviceConnectBtn" class="ice-btn ice-btn-primary" style="width: 100%;">
-        🔄 重新連線
+        🔄 關閉舊分頁並切換連線至此處
       </button>
     </div>
   </div>
@@ -71,10 +71,7 @@
       <div class="header-title-group" style="width: 100%;">
         <div
           style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; width: 100%;">
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <span class="ice-badge" id="adminGroupBadge">第 0 組</span>
-            <span class="ice-title" style="font-size: 1.25rem;">關主控制台</span>
-          </div>
+          <span class="ice-title" style="font-size: 1.25rem;">控制台</span>
 
           <!-- 關主自訂組別名稱 (最多 10 字元) -->
           <div style="display: flex; align-items: center; gap: 6px;">

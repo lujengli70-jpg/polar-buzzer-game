@@ -1,6 +1,7 @@
 const express = require('express');
 const http = require('http');
 const path = require('path');
+const fs = require('fs');
 const { Server } = require('socket.io');
 
 const app = express();
@@ -15,22 +16,54 @@ const io = new Server(server, {
 const PORT = process.env.PORT || 8081;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '13572468';
 const TOTAL_ROOMS = 8; // 0 到 7 組共 8 組
+const GROUP_NAMES_FILE = path.join(__dirname, 'group_names.json');
+
+// 讀取持久化自訂組名檔案
+function loadSavedGroupNames() {
+  try {
+    if (fs.existsSync(GROUP_NAMES_FILE)) {
+      const raw = fs.readFileSync(GROUP_NAMES_FILE, 'utf8');
+      return JSON.parse(raw) || {};
+    }
+  } catch (err) {
+    console.warn('[Storage] 讀取持久化組名失敗，使用預設值:', err.message);
+  }
+  return {};
+}
+
+// 永久儲存自訂組名至本機 JSON 檔案
+function saveGroupNamesToFile() {
+  try {
+    const dataToSave = {};
+    for (let i = 0; i < TOTAL_ROOMS; i++) {
+      if (rooms[String(i)] && rooms[String(i)].groupName) {
+        dataToSave[String(i)] = rooms[String(i)].groupName;
+      }
+    }
+    fs.writeFileSync(GROUP_NAMES_FILE, JSON.stringify(dataToSave, null, 2), 'utf8');
+  } catch (err) {
+    console.error('[Storage] 寫入持久化組名檔案失敗:', err.message);
+  }
+}
 
 // 設備在線狀態追蹤 (同一設備禁止開啟多個分頁或連線至多個房間)
 // deviceId -> { socketId, tabId, groupId, role, name, joinedAt }
 const activeDevices = new Map();
 
-// 初始化 8 個房間狀態
+// 初始化 8 個房間狀態 (若有保存的自訂名稱則直接載入)
+const savedGroupNames = loadSavedGroupNames();
 const rooms = {};
 for (let i = 0; i < TOTAL_ROOMS; i++) {
+  const initialName = savedGroupNames[String(i)] || `第 ${i} 組`;
   rooms[String(i)] = {
     groupId: String(i),
-    groupName: `第 ${i} 組`, // 預設組別名稱 (關主可自訂)
+    groupName: initialName, // 預設組別名稱或已持久化之自訂組名
     status: 'LOCKED', // 'LOCKED' | 'OPEN' | 'FINISHED'
     maxWinners: 1,    // 預設最低 1 位
     winners: [],      // [{ id, name, buzzTime, deltaMs, rank }]
     users: {},        // socketId -> { name, joinedAt }
-    openedAt: null
+    openedAt: null,
+    autoLockTimer: null
   };
 }
 
@@ -60,8 +93,8 @@ app.get('/', (req, res) => {
       <div style="background: rgba(13, 27, 54, 0.7); border: 1px solid rgba(0, 240, 255, 0.3); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
         <span style="font-weight: 700; font-size: 1.15rem; color: #00f0ff;">${currentGroupName}</span>
         <div style="display: flex; gap: 8px;">
-          <a href="/${i}/user" target="_blank" style="display: inline-block; padding: 9px 16px; background: linear-gradient(135deg, #0088cc 0%, #00f0ff 100%); color: #031525; text-decoration: none; border-radius: 8px; font-weight: 700; font-size: 0.95rem;">📱 手機搶答端</a>
-          <a href="/${i}/admin" target="_blank" style="display: inline-block; padding: 9px 16px; background: #37474f; color: white; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 0.95rem; border: 1px solid rgba(255,255,255,0.2);">🛡️ 關主控制台</a>
+          <a href="/${i}/user" style="display: inline-block; padding: 9px 16px; background: linear-gradient(135deg, #0088cc 0%, #00f0ff 100%); color: #031525; text-decoration: none; border-radius: 8px; font-weight: 700; font-size: 0.95rem;">📱 手機搶答端</a>
+          <a href="/${i}/admin" style="display: inline-block; padding: 9px 16px; background: #37474f; color: white; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 0.95rem; border: 1px solid rgba(255,255,255,0.2);">🛡️ 關主控制台</a>
         </div>
       </div>
     `;
@@ -125,6 +158,7 @@ io.on('connection', (socket) => {
 
     const deviceId = String(data.deviceId || '').trim();
     const tabId = String(data.tabId || '').trim();
+    const forceTakeover = Boolean(data.forceTakeover);
 
     // 嚴格檢查設備重複連線 (單一設備禁止同時多開瀏覽器分頁)
     if (deviceId) {
@@ -133,18 +167,23 @@ io.on('connection', (socket) => {
         const existingSocket = io.sockets.sockets.get(existing.socketId);
         // 如果舊 Socket 還連線著且不是本 Socket
         if (existingSocket && existingSocket.connected && existing.socketId !== socket.id) {
-          // 若是相同分頁重新整理 (tabId 一致)，允許接管並關閉舊連線
-          if (existing.tabId === tabId) {
+          // 若是相同分頁重新整理 (tabId 一致) 或 使用者要求強制切換/接管此房間 (forceTakeover)
+          if (existing.tabId === tabId || forceTakeover) {
             existingSocket.disconnect(true);
             activeDevices.delete(deviceId);
           } else {
-            // 不同分頁或不同視窗 -> 嚴格阻擋！
+            // 不同分頁且未要求強制接管 -> 顯示提示，精確帶入該房間自訂組名，並允許點擊按鈕切換
+            const targetGroupName = (rooms[existing.groupId] && rooms[existing.groupId].groupName) 
+              ? rooms[existing.groupId].groupName 
+              : `第 ${existing.groupId} 組`;
+            const roleName = existing.role === 'admin' ? '關主控制台' : '手機搶答端';
             const lockPayload = {
               success: false,
               reason: 'DEVICE_ALREADY_CONNECTED',
               activeGroup: existing.groupId,
+              activeGroupName: targetGroupName,
               activeRole: existing.role,
-              message: `本手機設備已在「第 ${existing.groupId} 組」連線中！禁止開啟第二個瀏覽器分頁連線。`
+              message: `本手機設備已在「${targetGroupName}（${roleName}）」連線中！<br>若您是更換房間，請點擊下方按鈕切換進入此處。`
             };
             if (typeof callback === 'function') callback(lockPayload);
             socket.emit('device_locked', lockPayload);
@@ -248,6 +287,7 @@ io.on('connection', (socket) => {
       newName = `第 ${groupId} 組`;
     }
     room.groupName = newName;
+    saveGroupNamesToFile(); // 永久保存至本機 JSON 檔案，重開機不遺失
 
     io.to(`room_${groupId}`).emit('group_name_updated', {
       groupId: groupId,
@@ -266,6 +306,11 @@ io.on('connection', (socket) => {
     const room = rooms[groupId];
     if (!room) return;
 
+    if (room.autoLockTimer) {
+      clearTimeout(room.autoLockTimer);
+      room.autoLockTimer = null;
+    }
+
     room.status = 'OPEN';
     room.winners = [];
     room.openedAt = Date.now();
@@ -278,18 +323,46 @@ io.on('connection', (socket) => {
       });
     }
 
+    // 60秒後無人搶答自動恢復為: ⚡ 允許開通 (請搶答)
+    room.autoLockTimer = setTimeout(() => {
+      if (room.status === 'OPEN' && room.winners.length === 0) {
+        room.status = 'LOCKED';
+        room.openedAt = null;
+        room.autoLockTimer = null;
+
+        if (room.users) {
+          Object.values(room.users).forEach(u => {
+            delete u.frozenUntil;
+            u.spamCount = 0;
+            u.lastTapTime = 0;
+          });
+        }
+
+        io.to(`room_${groupId}`).emit('buzzer_reset', {
+          status: 'LOCKED',
+          reason: 'TIMEOUT_AUTO_RESET'
+        });
+      }
+    }, 60000);
+
     io.to(`room_${groupId}`).emit('buzzer_opened', {
       status: 'OPEN',
       openedAt: room.openedAt
     });
   });
 
-  // 關主點擊「重置恢復」 (下一輪解說待命)
+  // 關主點擊「重置恢復」 (下一輪解說待命) 或 60秒內點擊按鈕取消恢復
   socket.on('admin_reset', () => {
     if (!socket.data || socket.data.role !== 'admin') return;
     const { groupId } = socket.data;
     const room = rooms[groupId];
     if (!room) return;
+
+    // 停止 60 秒計時
+    if (room.autoLockTimer) {
+      clearTimeout(room.autoLockTimer);
+      room.autoLockTimer = null;
+    }
 
     room.status = 'LOCKED';
     room.winners = [];
@@ -399,6 +472,12 @@ io.on('connection', (socket) => {
     };
 
     room.winners.push(winner);
+
+    // 有人搶答成功，立即停止 60 秒無人搶答自動重置計時
+    if (room.autoLockTimer) {
+      clearTimeout(room.autoLockTimer);
+      room.autoLockTimer = null;
+    }
 
     // 單獨通知中獎者本人：觸發 750ms 銀白~黃交替高頻閃爍動畫
     socket.emit('you_won', {

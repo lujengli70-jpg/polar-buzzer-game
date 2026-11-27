@@ -124,6 +124,27 @@
   transform: none;
 }
 
+/* 關主大按鈕在開放接收中模式 (可點擊取消，具呼吸流光感) */
+.btn-open-buzzer.btn-receiving-mode {
+  background: linear-gradient(135deg, #00838f 0%, #00b0ff 100%) !important;
+  border-color: #80d8ff !important;
+  color: #ffffff !important;
+  box-shadow: 0 8px 25px rgba(0, 176, 255, 0.5) !important;
+  cursor: pointer !important;
+  animation: pulseReceiving 1.8s infinite alternate;
+}
+
+@keyframes pulseReceiving {
+  0% {
+    box-shadow: 0 0 12px rgba(0, 176, 255, 0.4);
+    border-color: rgba(128, 216, 255, 0.6);
+  }
+  100% {
+    box-shadow: 0 0 28px rgba(0, 229, 255, 0.85);
+    border-color: #ffffff;
+  }
+}
+
 /* 關主大按鈕在回合結束時轉為醒目的重置模式 (高度調整為目前的 1.25 倍高) */
 .btn-open-buzzer.btn-reset-mode {
   min-height: 95px !important;
